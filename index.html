@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FBF9F4">
+<title>今日のメシくじ</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  :root{
+    --c-paper:#FBF9F4;
+    --c-surface:#FFFFFF;
+    --c-ink:#2B2B28;
+    --c-sub:#8C8577;
+    --c-line:#E6E1D6;
+    --c-red:#C6432A;
+    --c-gold:#B8901F;
+    --c-indigo:#33475E;
+    --radius-s:10px;
+    --radius-m:16px;
+    --radius-l:22px;
+    --transition:0.18s ease;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:'Noto Sans JP',-apple-system,'Hiragino Sans',sans-serif;
+    background:var(--c-paper);
+    color:var(--c-ink);
+    font-size:16px;line-height:1.6;
+    -webkit-text-size-adjust:100%;overscroll-behavior:none;
+    min-height:100dvh;
+  }
+  .mg-display{font-family:'Zen Maru Gothic',sans-serif;}
+  #app{max-width:430px;margin:0 auto;min-height:100dvh;padding:32px 16px 48px;display:flex;flex-direction:column;gap:20px;}
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation;border:none;background:none;color:inherit;}
+  input{font-family:inherit;font-size:16px;color:var(--c-ink);}
+  input::placeholder{color:var(--c-sub);}
+
+  .tappable{transition:transform var(--transition),opacity var(--transition);-webkit-tap-highlight-color:transparent;}
+  .tappable:active{transform:scale(0.97);opacity:0.85;}
+
+  header{text-align:center;}
+  header h1{font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--c-ink);}
+  header p{margin-top:4px;font-size:13px;color:var(--c-sub);}
+
+  .panel{background:var(--c-surface);border:1px solid var(--c-line);border-radius:var(--radius-l);padding:20px;}
+
+  /* ---- おみくじ箱 ---- */
+  .machine{display:flex;flex-direction:column;align-items:center;gap:16px;}
+  .mikuji-box{
+    width:168px;height:104px;background:var(--c-surface);
+    border:2px solid var(--c-ink);border-radius:16px 16px 6px 6px;
+    position:relative;display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:16px;box-shadow:0 3px 0 var(--c-ink);
+  }
+  .mikuji-box.shaking{animation:mg-shake 0.35s ease-in-out infinite;}
+  .slit{width:60px;height:8px;background:var(--c-ink);border-radius:4px;}
+
+  .result-area{position:relative;width:100%;min-height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+
+  .slip-rising{width:50px;height:84px;background:var(--c-surface);border:1.5px solid var(--c-ink);border-radius:4px;animation:mg-rise 0.65s cubic-bezier(.34,1.15,.4,1) forwards;}
+
+  .reveal-wrap{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;}
+  .slip-card{
+    position:relative;background:var(--c-surface);border:1.5px solid var(--c-ink);border-radius:12px;
+    padding:22px 28px;display:flex;flex-direction:column;align-items:center;gap:6px;
+    box-shadow:0 4px 14px rgba(43,43,40,0.08);
+    animation:mg-unfold 0.4s ease-out forwards;
+  }
+  .slip-card .name{font-size:20px;font-weight:700;color:var(--c-ink);}
+  .slip-card .genre{font-size:12px;color:var(--c-sub);}
+  .slip-card .budget{font-size:13px;color:var(--c-indigo);font-weight:600;}
+
+  .hanko{
+    position:absolute;top:-16px;right:-14px;width:46px;height:46px;border-radius:50%;
+    border:2.5px solid var(--c-red);color:var(--c-red);background:rgba(255,255,255,0.9);
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;
+    transform:rotate(-14deg) scale(0);
+    animation:mg-stamp 0.3s 0.35s cubic-bezier(.34,1.6,.6,1) forwards;
+  }
+
+  .reveal-actions{display:flex;gap:8px;animation:mg-fade-up 0.35s ease-out forwards;}
+  .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
+  .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
+
+  .status-text{font-size:12px;color:var(--c-sub);text-align:center;padding:0 12px;}
+
+  .spin-btn{
+    width:100%;padding:14px 0;border-radius:999px;font-size:17px;font-weight:700;letter-spacing:0.02em;
+    background:var(--c-red);color:#fff;transition:opacity var(--transition), background var(--transition);
+  }
+  .spin-btn:disabled{background:var(--c-line);color:var(--c-sub);}
+
+  /* ---- 見出し類 ---- */
+  .exclude-title,.section-title{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;margin-bottom:4px;color:var(--c-ink);}
+  .exclude-sub{font-size:12px;color:var(--c-sub);margin-bottom:12px;}
+
+  /* ---- 除外チップ ---- */
+  .exclude-chips{display:flex;flex-direction:column;gap:8px;}
+  .exclude-chips-grid{flex-direction:row;flex-wrap:wrap;}
+  .chip{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:500;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);text-align:left;}
+  .exclude-chips-grid .chip{width:auto;}
+  .chip .box{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--c-line);flex:none;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;}
+  .chip.excluded{color:var(--c-sub);}
+  .chip.excluded .box{border-color:var(--c-red);background:var(--c-red);}
+  .chip .pct{margin-left:auto;font-size:11px;color:var(--c-sub);}
+
+  /* ---- フォーム ---- */
+  .form-row{display:flex;flex-direction:column;gap:8px;}
+  .form-row input{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;}
+  .form-row-inline{display:flex;gap:8px;}
+  .form-row-inline input{flex:1;}
+  .genre-select{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;color:var(--c-ink);appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--c-sub) 50%),linear-gradient(135deg,var(--c-sub) 50%,transparent 50%);background-position:calc(100% - 18px) center,calc(100% - 13px) center;background-size:5px 5px,5px 5px;background-repeat:no-repeat;}
+  .genre-select option{background:var(--c-surface);color:var(--c-ink);}
+  .add-btn{width:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--c-red);color:#fff;font-size:20px;font-weight:700;}
+  .add-btn:disabled{background:var(--c-line);color:var(--c-sub);}
+
+  /* ---- アコーディオン ---- */
+  .accordion-btn{width:100%;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;color:var(--c-ink);}
+  .accordion-icon{color:var(--c-sub);margin-left:auto;}
+  .accordion-body{padding:0 16px 16px;display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;}
+  .accordion-body::-webkit-scrollbar{width:6px;}
+  .accordion-body::-webkit-scrollbar-thumb{background:var(--c-line);border-radius:4px;}
+
+  /* ---- 店一覧 行 ---- */
+  .store-row{background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;}
+  .store-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .store-row-top .name{font-size:15px;font-weight:700;color:var(--c-ink);}
+  .store-row-actions{display:flex;gap:12px;flex:none;}
+  .icon-btn{padding:2px;color:var(--c-sub);}
+  .icon-btn.edit{color:var(--c-indigo);}
+  .icon-btn.del{color:var(--c-red);}
+  .store-row-meta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--c-sub);flex-wrap:wrap;}
+  .tier-dot{width:7px;height:7px;border-radius:50%;flex:none;}
+  .tier-dot.高め{background:var(--c-red);}
+  .tier-dot.普通{background:var(--c-gold);}
+  .tier-dot.安め{background:var(--c-indigo);}
+  /* ---- 今月の出費 ---- */
+  .month-stats{display:flex;gap:12px;margin-bottom:12px;}
+  .stat{flex:1;background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .stat-num{font-size:19px;font-weight:900;color:var(--c-ink);font-family:'Zen Maru Gothic',sans-serif;}
+  .stat-label{font-size:11px;color:var(--c-sub);}
+  .tier-breakdown{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;}
+  .tier-breakdown-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--c-sub);}
+
+  .stars-row{display:flex;align-items:center;gap:6px;margin-top:2px;}
+  .stars-label{font-size:11px;color:var(--c-sub);}
+  .stars{display:flex;gap:0;}
+  .star{font-size:19px;padding:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;color:var(--c-line);}
+  .star.filled{color:var(--c-gold);}
+  .cooldown-tag{font-size:11px;color:var(--c-red);}
+
+  /* ---- 編集フォーム（行内） ---- */
+  .store-edit{display:flex;flex-direction:column;gap:8px;}
+  .store-edit input,.store-edit select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--c-line);background:var(--c-surface);font-size:14px;color:var(--c-ink);}
+  .store-edit-actions{display:flex;gap:8px;}
+  .btn-save-edit{flex:1;padding:9px;border-radius:10px;background:var(--c-indigo);color:#fff;font-size:13px;font-weight:700;}
+  .btn-cancel-edit{flex:1;padding:9px;border-radius:10px;border:1px solid var(--c-line);color:var(--c-sub);font-size:13px;font-weight:700;background:var(--c-surface);}
+
+  .hist-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);}
+  .hist-row .name{font-size:14px;color:var(--c-ink);}
+  .hist-row .genre-txt{font-size:11px;color:var(--c-sub);margin-left:6px;}
+  .hist-row .date{font-size:12px;color:var(--c-sub);flex:none;}
+
+  .genre-chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+  .genre-chip{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;border-radius:999px;background:var(--c-paper);border:1px solid var(--c-line);font-size:13px;color:var(--c-ink);}
+  .genre-chip.locked{opacity:0.55;padding-right:12px;}
+  .genre-chip button{color:var(--c-sub);font-size:15px;line-height:1;padding:3px;}
+  .genre-add-row{display:flex;gap:8px;}
+  .genre-add-row input{flex:1;padding:10px 12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);font-size:14px;color:var(--c-ink);}
+  .genre-settings-msg{font-size:12px;color:var(--c-red);margin-top:10px;}
+  .empty-text{font-size:12px;color:var(--c-sub);padding:4px 0;}
+  .save-error{font-size:12px;color:var(--c-red);text-align:center;}
+
+  @keyframes mg-shake{0%,100%{transform:translateX(0) rotate(0deg);}20%{transform:translateX(-4px) rotate(-2deg);}40%{transform:translateX(4px) rotate(2deg);}60%{transform:translateX(-3px) rotate(-1deg);}80%{transform:translateX(3px) rotate(1deg);}}
+  @keyframes mg-rise{0%{transform:translateY(30px) scaleY(0.25);opacity:0;}100%{transform:translateY(-52px) scaleY(1);opacity:1;}}
+  @keyframes mg-unfold{0%{transform:scaleY(0.35);opacity:0;}100%{transform:scaleY(1);opacity:1;}}
+  @keyframes mg-stamp{0%{transform:rotate(-14deg) scale(0);opacity:0;}70%{transform:rotate(-14deg) scale(1.15);opacity:1;}100%{transform:rotate(-14deg) scale(1);opacity:1;}}
+  @keyframes mg-fade-up{0%{opacity:0;transform:translateY(10px);}100%{opacity:1;transform:translateY(0);}}
+
+  @media (prefers-reduced-motion: reduce){
+    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions{animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 class="mg-display">🍡 今日のメシくじ</h1>
+    <p>今日はどこ行く？おみくじで決めよう</p>
+  </header>
+
+  <div class="panel machine">
+    <div id="box" class="mikuji-box">
+      <div class="slit"></div>
+    </div>
+    <div id="resultArea" class="result-area">
+      <span class="status-text">まずはお店を登録しよう</span>
+    </div>
+    <button id="spinBtn" class="spin-btn tappable" onclick="spin()" disabled>おみくじを引く</button>
+  </div>
+
+  <section class="panel" id="monthPanel">
+    <div class="section-title">📅 今月の外食</div>
+    <div id="monthStats" class="month-stats"></div>
+    <div id="tierBreakdown" class="tier-breakdown"></div>
+  </section>
+
+  <section id="excludePanel" class="panel" style="display:none;">
+    <div class="exclude-title">🎯 今日は気分じゃないジャンル</div>
+    <p class="exclude-sub">タップすると、そのジャンルの店を今回だけ除外します</p>
+    <div id="excludeChips" class="exclude-chips exclude-chips-grid"></div>
+  </section>
+
+  <section class="panel">
+    <div class="section-title">お店を登録</div>
+    <div class="form-row">
+      <input id="nameInput" type="text" placeholder="店名（例：magodokoro）">
+      <select id="genreInput" class="genre-select">
+        <option value="" disabled selected>ジャンルを選択</option>
+      </select>
+      <div class="form-row-inline">
+        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="予算目安（円）">
+        <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="padding:0;">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('genreSettingsBody','genreSettingsIcon')">
+      <span>⚙️ ジャンル設定</span>
+      <span id="genreSettingsIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="genreSettingsBody" class="accordion-body" style="display:none;">
+      <div id="genreChips" class="genre-chip-list"></div>
+      <div class="genre-add-row">
+        <input id="newGenreInput" type="text" placeholder="新しいジャンルを追加" maxlength="10">
+        <button class="add-btn tappable" onclick="addGenre()">＋</button>
+      </div>
+      <p id="genreSettingsMsg" class="genre-settings-msg" style="display:none;"></p>
+    </div>
+  </section>
+
+  <section class="panel" style="padding:0;">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('listBody','listIcon')">
+      <span id="listTitle">登録店一覧（0）</span>
+      <span id="listIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="listBody" class="accordion-body" style="display:none;"></div>
+  </section>
+
+  <section class="panel" style="padding:0;">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('histBody','histIcon')">
+      <span>🕘 訪問履歴</span>
+      <span id="histIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="histBody" class="accordion-body" style="display:none;"></div>
+  </section>
+
+  <p id="saveError" class="save-error" style="display:none;">保存に失敗しました。ブラウザの空き容量を確認してください。</p>
+</div>
+
+<script>
+  const STORAGE_KEY = 'meshi-gacha-data';
+  const DEFAULT_GENRES = ['焼肉','ラーメン','うどん','牛丼','寿司','イタリアン','洋食','中華','和食','カフェ','カレー','焼き鳥','ハンバーガー','ファミレス','その他'];
+  const TIER_MARK = { '高め':'高', '普通':'並', '安め':'得' };
+
+  function genreOptionsHtml(selected){
+    return state.genres.map(g => `<option value="${esc(g)}"${g===selected?' selected':''}>${esc(g)}</option>`).join('');
+  }
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const data = JSON.parse(raw);
+        data.stores = (data.stores || []).map(s => ({
+          favorite: 3,
+          lastVisitAt: null,
+          genre: 'その他',
+          ...s,
+        }));
+        // 既存データに tier が無い店だけ、読み込み時点の平均予算で一度だけ算出して固定する
+        const loadedAvg = data.stores.length
+          ? data.stores.reduce((a,s)=>a+s.budget,0) / data.stores.length
+          : 0;
+        data.stores = data.stores.map(s => ({
+          ...s,
+          tier: s.tier || classifyTier(s.budget, loadedAvg),
+        }));
+        data.visitCounter = data.visitCounter || 0;
+        data.genreCooldowns = data.genreCooldowns || {};
+        data.tierCooldowns = data.tierCooldowns || {};
+        data.genres = (data.genres && data.genres.length) ? data.genres : DEFAULT_GENRES.slice();
+        data.history = data.history || [];
+        return data;
+      }
+    }catch(e){}
+    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice() };
+  }
+
+  let state = loadData();
+  const excludedGenres = new Set();
+  let phase = 'idle'; // idle | drawing | revealed
+  let result = null;
+  let editingId = null;
+
+  function save(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      document.getElementById('saveError').style.display = 'none';
+    }catch(e){
+      document.getElementById('saveError').style.display = 'block';
+    }
+  }
+
+  const haptic = (type='light') => navigator.vibrate?.(type === 'heavy' ? 30 : 10);
+  const uid = () => Math.random().toString(36).slice(2,10);
+
+  const COOLDOWN = 3;
+
+  function avgBudget(){
+    if(state.stores.length === 0) return 0;
+    return state.stores.reduce((a,s)=>a+s.budget,0) / state.stores.length;
+  }
+
+  // 予算と、その時点の平均予算から価格帯を判定する純粋関数。
+  // 店に紐づく tier は登録・編集した瞬間にこれで計算して保存し、以後は再計算しない
+  // （そうしないと、後から店を増減するたびに既存店の価格帯が動いてしまうため）。
+  function classifyTier(budget, avg){
+    if(avg === 0) return '普通';
+    if(budget >= avg * 1.3) return '高め';
+    if(budget <= avg * 0.7) return '安め';
+    return '普通';
+  }
+
+  function storeCooldownLeft(store){
+    if(store.lastVisitAt == null) return 0;
+    return Math.max(0, COOLDOWN - (state.visitCounter - store.lastVisitAt));
+  }
+
+  function genreCooldownLeft(store){
+    const g = state.genreCooldowns[store.genre];
+    if(g == null) return 0;
+    return Math.max(0, COOLDOWN - (state.visitCounter - g));
+  }
+
+  function tierCooldownLeft(store){
+    if(store.tier !== '高め') return 0; // 高め以外は連続してもOKとする（ユーザーの意向）
+    const t = state.tierCooldowns[store.tier];
+    if(t == null) return 0;
+    return Math.max(0, COOLDOWN - (state.visitCounter - t));
+  }
+
+  function cooldownLeft(store){
+    return Math.max(storeCooldownLeft(store), genreCooldownLeft(store), tierCooldownLeft(store));
+  }
+
+  function isEligible(store){
+    return cooldownLeft(store) === 0;
+  }
+
+  function candidates(){
+    return state.stores.filter(s => !excludedGenres.has(s.genre) && isEligible(s));
+  }
+
+  function refreshGenreSelectOptions(){
+    const sel = document.getElementById('genreInput');
+    const current = state.genres.includes(sel.value) ? sel.value : null;
+    sel.innerHTML = `<option value="" disabled${current ? '' : ' selected'}>ジャンルを選択</option>` + genreOptionsHtml(current);
+    updateAddBtn();
+  }
+
+  // 一覧の編集フォームを開いたままジャンル設定を変更した場合、
+  // 入力中の店名・予算はそのままに、ジャンルの選択肢だけをその場で更新する
+  function refreshOpenEditGenreSelect(){
+    if(editingId == null) return;
+    const sel = document.getElementById('edit-genre-' + editingId);
+    if(!sel) return;
+    const current = state.genres.includes(sel.value) ? sel.value : state.genres[0];
+    sel.innerHTML = genreOptionsHtml(current);
+  }
+
+  function renderGenreSettings(){
+    const chips = document.getElementById('genreChips');
+    chips.innerHTML = state.genres.map(g => {
+      const locked = g === 'その他';
+      return `<span class="genre-chip${locked ? ' locked' : ''}">${esc(g)}${locked ? '' : `<button class="tappable" onclick="removeGenre('${jsArg(g)}')">×</button>`}</span>`;
+    }).join('');
+  }
+
+  function addGenre(){
+    const input = document.getElementById('newGenreInput');
+    const msgEl = document.getElementById('genreSettingsMsg');
+    const val = input.value.trim();
+    if(!val) return;
+    if(state.genres.includes(val)){
+      msgEl.textContent = `「${val}」はすでにあります`;
+      msgEl.style.display = 'block';
+      return;
+    }
+    const otherIdx = state.genres.indexOf('その他');
+    if(otherIdx >= 0) state.genres.splice(otherIdx, 0, val);
+    else state.genres.push(val);
+    save();
+    haptic();
+    input.value = '';
+    msgEl.style.display = 'none';
+    renderGenreSettings();
+    refreshGenreSelectOptions();
+    refreshOpenEditGenreSelect();
+  }
+
+  function removeGenre(g){
+    if(g === 'その他') return;
+    const msgEl = document.getElementById('genreSettingsMsg');
+    const inUse = state.stores.filter(s => s.genre === g).length;
+    if(inUse > 0){
+      msgEl.textContent = `「${g}」は${inUse}店で使われているため削除できません。先に一覧でジャンルを変更してください`;
+      msgEl.style.display = 'block';
+      return;
+    }
+    state.genres = state.genres.filter(x => x !== g);
+    save();
+    haptic('heavy');
+    msgEl.style.display = 'none';
+    renderGenreSettings();
+    refreshGenreSelectOptions();
+    refreshOpenEditGenreSelect();
+  }
+  function setFavorite(id, level){
+    state.stores = state.stores.map(s => s.id === id ? { ...s, favorite: level } : s);
+    save();
+    haptic();
+    renderAll();
+  }
+
+  function parseStoreInput(name, budgetStr, genre){
+    const trimmedName = (name || '').trim();
+    const budget = Number(budgetStr);
+    if(!trimmedName || !budgetStr || Number.isNaN(budget) || budget <= 0 || !genre) return null;
+    return { name: trimmedName, budget, genre };
+  }
+
+  function addStore(){
+    const nameInput = document.getElementById('nameInput');
+    const budgetInput = document.getElementById('budgetInput');
+    const genreInput = document.getElementById('genreInput');
+    const parsed = parseStoreInput(nameInput.value, budgetInput.value, genreInput.value);
+    if(!parsed) return;
+    const tier = classifyTier(parsed.budget, avgBudget());
+    state.stores.push({ id: uid(), ...parsed, tier, visits: 0, favorite: 3, lastVisitAt: null });
+    save();
+    nameInput.value = '';
+    budgetInput.value = '';
+    genreInput.selectedIndex = 0;
+    haptic();
+    renderAll();
+  }
+
+  function removeStore(id){
+    state.stores = state.stores.filter(s => s.id !== id);
+    if(editingId === id) editingId = null;
+    save();
+    haptic('heavy');
+    renderAll();
+  }
+
+  function startEdit(id){
+    editingId = id;
+    renderList();
+  }
+
+  function cancelEdit(){
+    editingId = null;
+    renderList();
+  }
+
+  function saveEdit(id){
+    const nameEl = document.getElementById('edit-name-' + id);
+    const budgetEl = document.getElementById('edit-budget-' + id);
+    const genreEl = document.getElementById('edit-genre-' + id);
+    const parsed = parseStoreInput(nameEl.value, budgetEl.value, genreEl.value);
+    if(!parsed) return;
+    const tier = classifyTier(parsed.budget, avgBudget());
+    state.stores = state.stores.map(s => s.id === id ? { ...s, ...parsed, tier } : s);
+    save();
+    haptic();
+    editingId = null;
+    renderAll();
+  }
+
+  function toggleExcludeGenre(genre){
+    if(excludedGenres.has(genre)) excludedGenres.delete(genre); else excludedGenres.add(genre);
+    haptic();
+    renderAll();
+  }
+
+  function pickWeighted(list){
+    const weights = list.map(s => s.favorite || 1);
+    const total = weights.reduce((a,b)=>a+b,0);
+    let r = Math.random()*total;
+    for(let i=0;i<list.length;i++){
+      r -= weights[i];
+      if(r<=0) return list[i];
+    }
+    return list[list.length-1];
+  }
+
+  function spin(){
+    const list = candidates();
+    if(list.length === 0 || phase !== 'idle') return;
+    result = null;
+    phase = 'drawing';
+    renderMachine();
+    setTimeout(()=>{
+      result = pickWeighted(list);
+      phase = 'revealed';
+      renderMachine();
+    }, 700);
+  }
+
+  function confirmVisit(){
+    if(!result) return;
+    const tier = result.tier;
+    state.visitCounter += 1;
+    state.stores = state.stores.map(s => s.id === result.id ? {...s, visits: s.visits+1, lastVisitAt: state.visitCounter} : s);
+    state.genreCooldowns[result.genre] = state.visitCounter;
+    if(tier === '高め'){
+      state.tierCooldowns[tier] = state.visitCounter;
+    }
+    state.history.unshift({ id: uid(), storeId: result.id, name: result.name, genre: result.genre, budget: result.budget, tier, date: new Date().toISOString() });
+    state.history = state.history.slice(0,100);
+    save();
+    haptic('heavy');
+    phase = 'idle';
+    result = null;
+    renderAll();
+  }
+
+  function dismissResult(){
+    phase = 'idle';
+    result = null;
+    renderMachine();
+  }
+
+  function toggleAcc(bodyId, iconId){
+    const body = document.getElementById(bodyId);
+    const icon = document.getElementById(iconId);
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : 'flex';
+    icon.style.transform = isOpen ? '' : 'rotate(180deg)';
+    haptic();
+  }
+
+  // テキスト内容・属性値のどちらに埋め込んでも安全なようにエスケープする。
+  // （DOM経由のtextContent→innerHTML変換だとクォートがエスケープされず、
+  //   value="..." のような属性内に埋め込むと壊れることがあったため手動実装）
+  function esc(str){
+    return String(str)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;')
+      .replace(/'/g,'&#39;');
+  }
+
+  // onclick="fn('...')" のようにJS文字列リテラルの引数として埋め込む場合、
+  // JS文字列としてのエスケープ（バックスラッシュ・シングルクォート）→
+  // HTML属性としてのエスケープ（esc）の2段階が必要になる
+  function jsArg(str){
+    return esc(String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+  }
+
+  function renderMachine(){
+    const box = document.getElementById('box');
+    const resultArea = document.getElementById('resultArea');
+    const spinBtn = document.getElementById('spinBtn');
+    const list = candidates();
+
+    box.classList.toggle('shaking', phase === 'drawing');
+
+    if(phase === 'drawing'){
+      resultArea.innerHTML = `<div class="slip-rising"></div>`;
+    }else if(phase === 'revealed' && result){
+      const tier = result.tier;
+      resultArea.innerHTML = `
+        <div class="reveal-wrap">
+          <div class="slip-card">
+            <div class="hanko">${TIER_MARK[tier] || '並'}</div>
+            <span class="name mg-display">${esc(result.name)}</span>
+            <span class="genre">${esc(result.genre)}</span>
+            <span class="budget">予算目安 ¥${result.budget.toLocaleString()}</span>
+          </div>
+          <div class="reveal-actions">
+            <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
+            <button class="btn-cancel tappable" onclick="dismissResult()">✕ やめる</button>
+          </div>
+        </div>`;
+    }else{
+      let msg;
+      if(list.length > 0){
+        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? `（${excludedGenres.size}ジャンルを除外中）` : '');
+      }else if(state.stores.length > 0){
+        msg = '選べるお店がありません（お休み中 or 除外中）';
+      }else{
+        msg = 'まずはお店を登録しよう';
+      }
+      resultArea.innerHTML = `<span class="status-text">${msg}</span>`;
+    }
+
+    spinBtn.disabled = list.length === 0 || phase !== 'idle';
+    spinBtn.textContent = phase === 'drawing' ? 'ふりふり…' : 'おみくじを引く';
+    spinBtn.style.opacity = phase === 'drawing' ? '0.85' : '1';
+  }
+
+  function eligibleGenres(){
+    const counts = new Map();
+    state.stores.filter(isEligible).forEach(s => {
+      counts.set(s.genre, (counts.get(s.genre) || 0) + 1);
+    });
+    return [...counts.entries()]
+      .map(([genre, count]) => ({ genre, count }))
+      .sort((a,b) => b.count - a.count);
+  }
+
+  function renderExclude(){
+    const panel = document.getElementById('excludePanel');
+    const chips = document.getElementById('excludeChips');
+    if(state.stores.length === 0){
+      panel.style.display = 'none';
+      return;
+    }
+    panel.style.display = 'block';
+    const genres = eligibleGenres();
+    if(genres.length === 0){
+      chips.innerHTML = `<p class="empty-text">今はお休み中の店ばかりです。少し待つか、新しいお店を登録してね</p>`;
+      return;
+    }
+    chips.innerHTML = genres.map(({genre, count}) => `
+      <button class="chip tappable${excludedGenres.has(genre)?' excluded':''}" onclick="toggleExcludeGenre('${jsArg(genre)}')">
+        <span class="box">${excludedGenres.has(genre) ? '✓' : ''}</span>
+        <span>${esc(genre)}</span>
+        <span class="pct">${count}店</span>
+      </button>`).join('');
+  }
+
+  function renderList(){
+    document.getElementById('listTitle').textContent = `登録店一覧（${state.stores.length}）`;
+    const body = document.getElementById('listBody');
+    if(state.stores.length === 0){
+      body.innerHTML = `<p class="empty-text">まだお店が登録されていません</p>`;
+      return;
+    }
+    const sorted = [...state.stores].sort((a,b)=>(b.favorite||1)-(a.favorite||1));
+    body.innerHTML = sorted.map(s => {
+      if(s.id === editingId){
+        return `
+        <div class="store-row">
+          <div class="store-edit">
+            <input id="edit-name-${s.id}" type="text" value="${esc(s.name)}" placeholder="店名">
+            <select id="edit-genre-${s.id}">${genreOptionsHtml(s.genre)}</select>
+            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget}" placeholder="予算目安（円）">
+            <div class="store-edit-actions">
+              <button class="btn-save-edit tappable" onclick="saveEdit('${s.id}')">保存</button>
+              <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      const storeLeft = storeCooldownLeft(s);
+      const genreLeft = genreCooldownLeft(s);
+      const tierLeft = tierCooldownLeft(s);
+      const tier = s.tier;
+      const stars = [1,2,3,4,5].map(i =>
+        `<span class="star tappable${i<=(s.favorite||0)?' filled':''}" onclick="setFavorite('${s.id}',${i})">★</span>`
+      ).join('');
+
+      let cooldownHtml = '';
+      if(storeLeft > 0){
+        cooldownHtml = `<span class="cooldown-tag">あと${storeLeft}回はお休み</span>`;
+      }else if(genreLeft > 0){
+        cooldownHtml = `<span class="cooldown-tag">「${esc(s.genre)}」がお休み中（あと${genreLeft}回）</span>`;
+      }else if(tierLeft > 0){
+        cooldownHtml = `<span class="cooldown-tag">価格帯がお休み中（あと${tierLeft}回）</span>`;
+      }
+
+      return `
+      <div class="store-row">
+        <div class="store-row-top">
+          <span class="name">${esc(s.name)}</span>
+          <div class="store-row-actions">
+            <button class="icon-btn edit tappable" onclick="startEdit('${s.id}')">✏️</button>
+            <button class="icon-btn del tappable" onclick="removeStore('${s.id}')">🗑</button>
+          </div>
+        </div>
+        <div class="store-row-meta">
+          <span class="tier-dot ${tier}"></span>
+          <span>${esc(s.genre)} ・ ¥${s.budget.toLocaleString()} ・ ${s.visits}回</span>
+        </div>
+        <div class="stars-row">
+          <span class="stars-label">好み</span>
+          <span class="stars">${stars}</span>
+        </div>
+        ${cooldownHtml}
+      </div>`;
+    }).join('');
+  }
+
+  function renderHistory(){
+    const body = document.getElementById('histBody');
+    if(state.history.length === 0){
+      body.innerHTML = `<p class="empty-text">まだ「行った」記録がありません</p>`;
+      return;
+    }
+    body.innerHTML = state.history.map(h => {
+      const d = new Date(h.date);
+      const dateStr = d.toLocaleDateString('ja-JP', { month:'short', day:'numeric' });
+      return `<div class="hist-row"><span class="name">${esc(h.name)}${h.genre ? `<span class="genre-txt">${esc(h.genre)}</span>` : ''}</span><span class="date">${dateStr}</span></div>`;
+    }).join('');
+  }
+
+  function monthKey(d){
+    return `${d.getFullYear()}-${d.getMonth()}`;
+  }
+
+  function thisMonthHistory(){
+    const key = monthKey(new Date());
+    return state.history.filter(h => monthKey(new Date(h.date)) === key);
+  }
+
+  function renderMonthSummary(){
+    const mh = thisMonthHistory();
+    const total = mh.reduce((a,h)=>a+(h.budget||0), 0);
+    const statsEl = document.getElementById('monthStats');
+    const tierEl = document.getElementById('tierBreakdown');
+
+    statsEl.innerHTML = `
+      <div class="stat"><span class="stat-num">¥${total.toLocaleString()}</span><span class="stat-label">合計</span></div>
+      <div class="stat"><span class="stat-num">${mh.length}回</span><span class="stat-label">訪問</span></div>
+    `;
+
+    if(mh.length === 0){
+      tierEl.innerHTML = `<p class="empty-text">今月はまだ記録がありません</p>`;
+      return;
+    }
+
+    const counts = { '高め':0, '普通':0, '安め':0 };
+    mh.forEach(h => { if(counts[h.tier] != null) counts[h.tier]++; });
+    tierEl.innerHTML = Object.keys(counts).map(tier => `
+      <span class="tier-breakdown-item"><span class="tier-dot ${tier}"></span>${tier} ${counts[tier]}回</span>
+    `).join('');
+  }
+
+  function renderAll(){
+    renderMachine();
+    renderMonthSummary();
+    renderExclude();
+    renderGenreSettings();
+    renderList();
+    renderHistory();
+  }
+
+  document.getElementById('nameInput').addEventListener('input', updateAddBtn);
+  document.getElementById('genreInput').addEventListener('change', updateAddBtn);
+
+  // 予算系の入力欄（新規登録フォーム＋一覧の編集フォーム）は数字以外を弾く。
+  // 編集フォームは動的に生成されるため、#app に委譲して1箇所でまとめて処理する。
+  document.getElementById('app').addEventListener('input', (e) => {
+    if(!e.target.matches('.numeric-input')) return;
+    e.target.value = e.target.value.replace(/[^0-9]/g,'');
+    if(e.target.id === 'budgetInput') updateAddBtn();
+  });
+
+  function updateAddBtn(){
+    const nameInput = document.getElementById('nameInput');
+    const budgetInput = document.getElementById('budgetInput');
+    const genreInput = document.getElementById('genreInput');
+    const parsed = parseStoreInput(nameInput.value, budgetInput.value, genreInput.value);
+    document.getElementById('addBtn').disabled = !parsed;
+  }
+
+  refreshGenreSelectOptions();
+  renderAll();
+</script>
+</body>
+</html>
