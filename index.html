@@ -82,6 +82,9 @@
     animation:mg-unfold 0.4s ease-out forwards;
   }
   .slip-card .name{font-size:20px;font-weight:700;color:var(--c-ink);}
+  .how-list{margin:0;padding-left:18px;font-size:13px;line-height:1.7;color:var(--c-text,#444);}
+  .how-list li{margin-bottom:10px;}
+  .slip-card .why{font-size:11px;color:#8a7f6e;margin-top:6px;}
   .slip-card .fortune{font-size:12px;color:var(--c-red);font-weight:700;letter-spacing:.08em;}
   .slip-card .genre{font-size:12px;color:var(--c-sub);}
   .slip-card .budget{font-size:13px;color:var(--c-indigo);font-weight:600;}
@@ -357,6 +360,23 @@
         </div>
         <p class="budget-hint">予算を決めておくと、使いすぎそうなときは高めの店を出にくくします。</p>
       </div>
+    </div>
+  </section>
+
+  <section class="panel" style="padding:0;" id="howPanel">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('howBody','howIcon')">
+      <span>🎲 おみくじのしくみ</span>
+      <span id="howIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="howBody" class="accordion-body settings-body" style="display:none;">
+      <ul class="how-list">
+        <li><b>★が多いお店ほど出やすい</b><br>登録店の★（1〜5）が、そのまま当たりやすさになります。</li>
+        <li><b>「行った」が多いお店は少し出やすい</b><br>よく通うお店は、少しずつ出やすくなります。</li>
+        <li><b>「やめる」が続くお店は出にくい</b><br>候補が合わなかったお店は、出にくくなります。お店一覧でタップすると元に戻せます。</li>
+        <li><b>行ったお店はしばらくお休み</b><br>同じお店・同じジャンル・高めのお店は、<span id="howCooldown"></span>回のあいだ続けて出ません。</li>
+        <li><b>予算ペースにあわせる</b><br>今月の予算を決めていると、使いすぎそうなときは高めの店を出にくく、安めの店を出やすくします。</li>
+        <li><b>価格帯の目安</b><br><span id="howTiers"></span></li>
+      </ul>
     </div>
   </section>
 
@@ -750,6 +770,7 @@
     setTimeout(()=>{
       result = pickWeighted(list);
       resultPhrase = pickPhrase(result.tier);
+      resultWhy = whyText(result);
       phase = 'revealed';
       renderMachine();
     }, 700);
@@ -763,7 +784,18 @@
   };
   const SHAKE_TEXTS = ['ふりふり…','むむむ…','出るかな…','ころころ…'];
   let resultPhrase = '';
+  let resultWhy = '';
   let shakeText = SHAKE_TEXTS[0];
+  // 「なぜこのお店？」を1つだけ、当てはまるものがあれば表示
+  function whyText(store){
+    const pace = budgetPace();
+    if(pace.status === 'tight' || pace.status === 'over'){
+      if(store.tier === '安め') return '今月の予算ペースにあわせて、安めのお店が出やすくなっています';
+    }
+    if((store.favorite || 0) >= 4) return '★が高いので、出やすいお店です';
+    if((store.visits || 0) >= 3) return 'よく行くお店なので、出やすくなっています';
+    return '';
+  }
   function pickPhrase(tier){
     const arr = FORTUNES[tier] || FORTUNES['普通'];
     return arr[Math.floor(Math.random() * arr.length)];
@@ -906,6 +938,7 @@
             <span class="fortune">${esc(resultPhrase)}</span>
             <span class="name mg-display">${esc(result.name)}</span>
             <span class="genre">${esc(result.genre)}</span>
+            ${resultWhy ? `<span class="why">${esc(resultWhy)}</span>` : ''}
             ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? `（家族 ¥${partyTotal(result.budget).toLocaleString()}）` : ''}</span>` : ''}
           </div>
           <div class="reveal-actions">
@@ -1206,7 +1239,13 @@
     renderAll();
   }
 
+  function renderHow(){
+    const c = document.getElementById('howCooldown'), t = document.getElementById('howTiers');
+    if(c) c.textContent = COOLDOWN;
+    if(t) t.textContent = `1人あたり ¥${TIER_LOW_MAX.toLocaleString()} 以下は「安め」、¥${TIER_HIGH_MIN.toLocaleString()} 以上は「高め」、その間は「普通」です。`;
+  }
   function renderAll(){
+    renderHow();
     renderMachine();
     renderHousehold();
     renderMonthSummary();
