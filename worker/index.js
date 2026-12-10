@@ -2,6 +2,7 @@
 // POST /auth/google  { credential }            -> { token, user }
 // GET  /data         (Bearer)                  -> { data, version }
 // PUT  /data         (Bearer) { data, baseVersion } -> { version } | 409 { data, version }
+// POST /nearby       (Bearer) { lat, lng }     -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
 
 const MAX_BODY = 1024 * 1024; // 1MB
 const SESSION_DAYS = 30;
@@ -75,6 +76,68 @@ async function verifySession(token, env) {
   return p.sub;
 }
 
+// ---- 近くのお店検索（Google Places API (New) Nearby Search） ----
+const NEARBY_RADIUS_M = 1000;
+const NEARBY_MIN_RATING = 3.5;
+const NEARBY_MIN_REVIEWS = 30;
+const GENRE_BY_TYPE = {
+  ramen_restaurant: 'ラーメン', sushi_restaurant: '寿司', japanese_restaurant: '和食',
+  chinese_restaurant: '中華', italian_restaurant: 'イタリアン', cafe: 'カフェ', coffee_shop: 'カフェ',
+  hamburger_restaurant: 'ハンバーガー', barbecue_restaurant: '焼肉', korean_restaurant: '焼肉',
+  indian_restaurant: 'カレー', steak_house: '洋食', french_restaurant: '洋食',
+};
+function genreOf(place) {
+  const types = [place.primaryType, ...(place.types || [])];
+  for (const t of types) if (GENRE_BY_TYPE[t]) return GENRE_BY_TYPE[t];
+  return 'その他';
+}
+const monthKey = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7); // JSTの年月
+
+async function useNearbyQuota(env, sub) {
+  const limit = Number(env.NEARBY_MONTHLY_LIMIT) || 15;
+  const m = monthKey();
+  await env.DB.prepare('INSERT OR IGNORE INTO nearby_usage (sub, month, count) VALUES (?, ?, 0)').bind(sub, m).run();
+  const r = await env.DB.prepare('UPDATE nearby_usage SET count = count + 1 WHERE sub = ? AND month = ? AND count < ?').bind(sub, m, limit).run();
+  const row = await env.DB.prepare('SELECT count FROM nearby_usage WHERE sub = ? AND month = ?').bind(sub, m).first();
+  return { ok: r.meta.changes === 1, limit, month: m, count: row ? row.count : 0 };
+}
+async function refundNearbyQuota(env, sub, month) {
+  await env.DB.prepare('UPDATE nearby_usage SET count = MAX(0, count - 1) WHERE sub = ? AND month = ?').bind(sub, month).run();
+}
+
+async function searchNearby(env, lat, lng) {
+  const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': env.GOOGLE_MAPS_KEY,
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.primaryType,places.types,places.formattedAddress,places.rating,places.userRatingCount,places.currentOpeningHours.openNow',
+    },
+    body: JSON.stringify({
+      includedTypes: ['restaurant', 'cafe'],
+      maxResultCount: 20,
+      rankPreference: 'POPULARITY',
+      languageCode: 'ja',
+      regionCode: 'JP',
+      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: NEARBY_RADIUS_M } },
+    }),
+  });
+  if (!res.ok) throw new Error('places ' + res.status);
+  const body = await res.json();
+  return (body.places || [])
+    .filter((p) => (p.rating || 0) >= NEARBY_MIN_RATING && (p.userRatingCount || 0) >= NEARBY_MIN_REVIEWS)
+    .map((p) => ({
+      id: p.id,
+      name: (p.displayName && p.displayName.text) || '',
+      genre: genreOf(p),
+      address: p.formattedAddress || '',
+      rating: p.rating,
+      reviews: p.userRatingCount,
+      openNow: p.currentOpeningHours ? !!p.currentOpeningHours.openNow : null,
+    }))
+    .filter((p) => p.name);
+}
+
 async function readJson(request) {
   const text = await request.text();
   if (text.length > MAX_BODY) throw Object.assign(new Error('too large'), { status: 413 });
@@ -124,6 +187,26 @@ export default {
           if (res.meta.changes === 1) return json({ version: baseVersion + 1 }, 200, cors);
           const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
           return json({ error: 'conflict', data: row && row.data ? JSON.parse(row.data) : null, version: row ? row.version : 0 }, 409, cors);
+        }
+      }
+
+      if (url.pathname === '/nearby' && request.method === 'POST') {
+        const auth = request.headers.get('Authorization') || '';
+        const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
+        if (!sub) return json({ error: 'unauthorized' }, 401, cors);
+        if (!env.GOOGLE_MAPS_KEY) return json({ error: 'not_configured' }, 503, cors);
+        const { lat, lng } = await readJson(request);
+        if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
+          return json({ error: 'bad_request' }, 400, cors);
+        }
+        const q = await useNearbyQuota(env, sub);
+        if (!q.ok) return json({ error: 'limit', limit: q.limit, remaining: 0 }, 429, cors);
+        try {
+          const places = await searchNearby(env, lat, lng);
+          return json({ places, remaining: Math.max(0, q.limit - q.count) }, 200, cors);
+        } catch {
+          await refundNearbyQuota(env, sub, q.month);
+          return json({ error: 'upstream' }, 502, cors);
         }
       }
 
