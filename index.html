@@ -6,6 +6,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#FBF9F4">
 <title>今日のメシくじ</title>
+<meta name="description" content="今日はどこ行く？お店を登録して、おみくじで決めるごはん選びアプリ。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="メシくじ">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="今日のメシくじ">
+<meta property="og:title" content="今日のメシくじ">
+<meta property="og:description" content="今日はどこ行く？おみくじで決めよう">
+<meta property="og:url" content="https://takuro-o.github.io/meshi/">
+<meta property="og:image" content="https://takuro-o.github.io/meshi/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap');
 
@@ -88,6 +100,7 @@
   .budget-chip{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);}
   .budget-chip.active{background:var(--c-indigo);border-color:var(--c-indigo);color:#fff;}
   .budget-hint{font-size:11px;color:var(--c-sub);margin:0;line-height:1.5;}
+  .backup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
   .btn-map{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-indigo);color:var(--c-indigo);text-decoration:none;}
   .icon-btn.map{text-decoration:none;color:var(--c-indigo);}
 
@@ -290,6 +303,17 @@
       </div>
       <div id="syncStatus" class="sync-status"></div>
     </div>
+  </section>
+
+  <section class="panel" id="backupPanel">
+    <div class="section-title">💾 バックアップ</div>
+    <p class="account-note" style="margin-top:0;">登録した店や履歴をファイルに保存できます。機種変更や、念のための控えにどうぞ。</p>
+    <div class="backup-actions">
+      <button class="account-btn tappable" onclick="exportData()">書き出す</button>
+      <button class="account-btn tappable" onclick="document.getElementById('importFile').click()">読み込む</button>
+      <input id="importFile" type="file" accept="application/json,.json" style="display:none;" onchange="importData(this)">
+    </div>
+    <div id="backupStatus" class="sync-status"></div>
   </section>
 
   <p id="saveError" class="save-error" style="display:none;">保存に失敗しました。ブラウザの空き容量を確認してください。</p>
@@ -843,6 +867,68 @@
   refreshGenreSelectOptions();
   renderBudgetChips();
   renderAll();
+
+
+  /* ================= バックアップ（書き出し・読み込み） ================= */
+  function setBackupStatus(text, isErr){
+    const el = document.getElementById('backupStatus');
+    el.textContent = text;
+    el.className = 'sync-status' + (isErr ? ' err' : '');
+  }
+
+  function exportData(){
+    const payload = { app: 'meshi', version: 1, exportedAt: new Date().toISOString(), data: state };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    const stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+    a.href = url;
+    a.download = 'meshi-backup-' + stamp + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackupStatus('書き出しました（' + state.stores.length + '店・履歴' + state.history.length + '件）');
+  }
+
+  function importData(input){
+    const file = input.files && input.files[0];
+    input.value = '';   // 同じファイルを続けて選べるように
+    if(!file) return;
+    if(file.size > 5 * 1024 * 1024){ setBackupStatus('ファイルが大きすぎます', true); return; }
+    const reader = new FileReader();
+    reader.onerror = () => setBackupStatus('ファイルを読み込めませんでした', true);
+    reader.onload = () => {
+      try{
+        const parsed = JSON.parse(String(reader.result));
+        const data = parsed && parsed.app === 'meshi' ? parsed.data : null;
+        if(!data || !Array.isArray(data.stores) || !data.stores.every(s => s && typeof s.id === 'string' && typeof s.name === 'string')){
+          throw new Error('format');
+        }
+        const incoming = {
+          stores: data.stores,
+          history: Array.isArray(data.history) ? data.history.filter(h => h && typeof h.id === 'string') : [],
+          genres: Array.isArray(data.genres) && data.genres.length ? data.genres.filter(g => typeof g === 'string') : DEFAULT_GENRES.slice(),
+          visitCounter: Number(data.visitCounter) || 0,
+          genreCooldowns: data.genreCooldowns && typeof data.genreCooldowns === 'object' ? data.genreCooldowns : {},
+          tierCooldowns: data.tierCooldowns && typeof data.tierCooldowns === 'object' ? data.tierCooldowns : {},
+        };
+        if(!confirm('いまのデータを、ファイルの内容（' + incoming.stores.length + '店）で置き換えます。よろしいですか？\n（先に「書き出す」で今のデータを保存しておくと安心です）')) return;
+        // 読み込みデータは loadData と同じ正規化を通す
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
+        state = loadData();
+        editingId = null; phase = 'idle'; result = null;
+        save();
+        refreshGenreSelectOptions();
+        renderAll();
+        setBackupStatus('読み込みました（' + state.stores.length + '店）');
+      }catch(e){
+        setBackupStatus('このファイルは読み込めません（メシくじのバックアップではないようです）', true);
+      }
+    };
+    reader.readAsText(file);
+  }
 
   /* ================= アカウント・端末間同期 ================= */
   // Googleログイン（IDトークン）→ APIがセッショントークンを発行 → state全体をクラウドに保存。
