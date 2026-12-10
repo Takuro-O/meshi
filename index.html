@@ -99,7 +99,7 @@
 
   .reveal-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;animation:mg-fade-up 0.35s ease-out forwards;}
   .btn-reroll{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-red);color:#fff;}
-  .goal-box{margin-top:14px;padding-top:14px;border-top:1px dashed var(--c-line);display:flex;flex-direction:column;gap:8px;}
+  .goal-box{margin-top:8px;padding-top:8px;border-top:1px dashed var(--c-line);display:flex;flex-direction:column;gap:8px;}
   .goal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--c-ink);font-weight:700;}
   .goal-bar{height:10px;border-radius:999px;background:var(--c-line);overflow:hidden;}
   .goal-bar > span{display:block;height:100%;border-radius:999px;background:var(--c-indigo);transition:width .3s ease;}
@@ -196,10 +196,12 @@
   .tier-dot.普通{background:var(--c-gold);}
   .tier-dot.安め{background:var(--c-indigo);}
   /* ---- 今月の出費 ---- */
-  .month-stats{display:flex;gap:12px;margin-bottom:12px;}
-  .stat{flex:1;background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .month-stats{display:flex;gap:8px;margin-bottom:8px;}
+  .stat{flex:1;background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:6px 10px;display:flex;flex-direction:row;align-items:baseline;justify-content:center;gap:6px;}
   .stat-num{font-size:19px;font-weight:900;color:var(--c-ink);font-family:'Zen Maru Gothic',sans-serif;}
   .stat-label{font-size:11px;color:var(--c-sub);}
+  .filter-block{padding:0 20px;}
+  .filter-block:last-child{padding-bottom:4px;}
   .tier-breakdown{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;}
   .tier-breakdown-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--c-sub);}
 
@@ -274,20 +276,32 @@
     <div id="goalBox" class="goal-box"></div>
   </section>
 
-  <section id="tierPanel" class="panel" style="display:none;">
+  <section class="panel" style="padding:0;display:none;" id="filterPanel">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('filterBody','filterIcon')">
+      <span id="filterTitle">🎯 今日の絞り込み</span>
+      <span id="filterIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="filterBody" class="accordion-body" style="display:none;gap:18px;">
+  <section id="tierPanel" class="filter-block" style="display:none;">
     <div class="exclude-title">💴 今日の予算感</div>
     <p class="exclude-sub">選んだ価格帯の店だけから引きます（選ばなければ、すべて）</p>
     <div id="tierChips" class="exclude-chips exclude-chips-grid"></div>
   </section>
 
-  <section id="excludePanel" class="panel" style="display:none;">
+  <section id="excludePanel" class="filter-block" style="display:none;">
     <div class="exclude-title">🎯 今日は気分じゃないジャンル</div>
     <p class="exclude-sub">タップすると、そのジャンルの店を今回だけ除外します</p>
     <div id="excludeChips" class="exclude-chips exclude-chips-grid"></div>
   </section>
+    </div>
+  </section>
 
-  <section class="panel">
-    <div class="section-title">お店を登録</div>
+  <section class="panel" style="padding:0;" id="addPanel">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('addBody','addIcon')">
+      <span>➕ お店を登録</span>
+      <span id="addIcon" class="accordion-icon" style="transform:rotate(180deg)">▼</span>
+    </button>
+    <div id="addBody" class="accordion-body" style="display:flex;">
     <div class="form-row">
       <input id="nameInput" type="text" placeholder="店名（例：magodokoro）">
       <select id="genreInput" class="genre-select">
@@ -299,6 +313,7 @@
         <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
       </div>
       <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝安め ／ 2,000円以上＝高め ／ その間＝普通</p>
+    </div>
     </div>
   </section>
 
@@ -816,6 +831,7 @@
     save();
     haptic();
     refreshGenreSelectOptions();
+    closeAcc('addBody','addIcon');
     renderAll();
   }
 
@@ -1226,7 +1242,20 @@
     if(c) c.textContent = COOLDOWN;
     if(t) t.textContent = `1人あたり ¥${TIER_LOW_MAX.toLocaleString()} 以下は「安め」、¥${TIER_HIGH_MIN.toLocaleString()} 以上は「高め」、その間は「普通」です。`;
   }
+  function closeAcc(bodyId, iconId){
+    document.getElementById(bodyId).style.display = 'none';
+    document.getElementById(iconId).style.transform = '';
+  }
+  let addPanelInit = false;
+  function renderFilterPanel(){
+    const wrap = document.getElementById('filterPanel');
+    wrap.style.display = state.stores.length === 0 ? 'none' : 'block';
+    const n = selectedTiers.size + excludedGenres.size;
+    document.getElementById('filterTitle').textContent = '🎯 今日の絞り込み' + (n ? '（条件あり）' : '');
+  }
   function renderAll(){
+    if(!addPanelInit){ addPanelInit = true; if(state.stores.length > 0) closeAcc('addBody','addIcon'); }
+    renderFilterPanel();
     renderHow();
     renderMachine();
     renderHousehold();
