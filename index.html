@@ -140,6 +140,7 @@
   .backup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
   .reveal-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
   .btn-route{display:flex;align-items:center;gap:4px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-indigo);text-decoration:none;}
+  .btn-skip-link{padding:8px 10px;font-size:13px;color:var(--c-sub);background:transparent;text-decoration:underline;}
   .btn-map{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-indigo);color:var(--c-indigo);text-decoration:none;}
   .icon-btn.map{text-decoration:none;color:var(--c-indigo);}
 
@@ -914,10 +915,6 @@
   function mapUrl(name){
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name);
   }
-  // 現在地から店までの経路（出発地を省略すると、マップ側が現在地を使う）。所要時間はマップの画面に出る。
-  function routeUrl(name, mode){
-    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(name) + '&travelmode=' + mode;
-  }
 
   function renderMachine(){
     const box = document.getElementById('box');
@@ -944,12 +941,10 @@
           <div class="reveal-actions">
             <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
             ${list.some(s => s.id !== result.id) ? `<button class="btn-reroll tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
-            <button class="btn-cancel tappable" onclick="dismissResult()">✕ やめる</button>
           </div>
           <div class="reveal-links">
             <a class="btn-route tappable" href="${esc(mapUrl(result.name))}" target="_blank" rel="noopener noreferrer">📍 地図</a>
-            <a class="btn-route tappable" href="${esc(routeUrl(result.name, 'walking'))}" target="_blank" rel="noopener noreferrer">🚶 徒歩</a>
-            <a class="btn-route tappable" href="${esc(routeUrl(result.name, 'driving'))}" target="_blank" rel="noopener noreferrer">🚗 車</a>
+            <button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>
           </div>
         </div>`;
     }else{
