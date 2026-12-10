@@ -137,7 +137,6 @@
   .budget-chip{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);}
   .budget-chip.active{background:var(--c-indigo);border-color:var(--c-indigo);color:#fff;}
   .budget-hint{font-size:11px;color:var(--c-sub);margin:0;line-height:1.5;}
-  .backup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
   .reveal-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
   .btn-route{display:flex;align-items:center;gap:4px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-indigo);text-decoration:none;}
   .btn-skip-link{padding:8px 10px;font-size:13px;color:var(--c-sub);background:transparent;text-decoration:underline;}
@@ -399,18 +398,7 @@
     </div>
   </section>
 
-  <section class="panel" id="backupPanel">
-    <div class="section-title">💾 バックアップ</div>
-    <p class="account-note" style="margin-top:0;">登録したお店や行った記録を、ファイルに保存できます。機種変更や、念のための控えにどうぞ。</p>
-    <div class="backup-actions">
-      <button class="account-btn tappable" onclick="exportData()">書き出す</button>
-      <button class="account-btn tappable" onclick="document.getElementById('importFile').click()">ファイルから復元</button>
-      <input id="importFile" type="file" accept="application/json,.json" style="display:none;" onchange="importData(this)">
-    </div>
-    <div id="backupStatus" class="sync-status"></div>
-  </section>
-
-  <p id="saveError" class="save-error" style="display:none;">保存に失敗しました。ブラウザの空き容量を確認してください。（先に「バックアップ」で書き出しておくと安心です）</p>
+  <p id="saveError" class="save-error" style="display:none;">保存に失敗しました。ブラウザの空き容量を確認してください。</p>
 </div>
 
 <script>
@@ -1149,7 +1137,6 @@
         <p>・Googleでログインすると、データがクラウドにも保存され、スマホとPCで同期できます。<br>・ホーム画面に追加すると、データが消えにくくなります（共有ボタン →「ホーム画面に追加」）。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="closeNudge(true)">ログインの場所へ移動</button>
-          <button class="secondary tappable" onclick="closeNudge(false);exportData()">バックアップを書き出す</button>
           <button class="text tappable" onclick="closeNudge(false)">あとで</button>
         </div>
       </div>`;
@@ -1275,69 +1262,6 @@
   renderBudgetChips();
   renderAll();
 
-
-  /* ================= バックアップ（書き出し・読み込み） ================= */
-  function setBackupStatus(text, isErr){
-    const el = document.getElementById('backupStatus');
-    el.textContent = text;
-    el.className = 'sync-status' + (isErr ? ' err' : '');
-  }
-
-  function exportData(){
-    const payload = { app: 'meshi', version: 1, exportedAt: new Date().toISOString(), data: state };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const d = new Date();
-    const stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
-    a.href = url;
-    a.download = 'meshi-backup-' + stamp + '.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setBackupStatus('書き出しました（' + state.stores.length + '店・行った記録' + state.history.length + '件）');
-  }
-
-  function importData(input){
-    const file = input.files && input.files[0];
-    input.value = '';   // 同じファイルを続けて選べるように
-    if(!file) return;
-    if(file.size > 5 * 1024 * 1024){ setBackupStatus('ファイルが大きすぎます', true); return; }
-    const reader = new FileReader();
-    reader.onerror = () => setBackupStatus('ファイルを開けませんでした', true);
-    reader.onload = () => {
-      try{
-        const parsed = JSON.parse(String(reader.result));
-        const data = parsed && parsed.app === 'meshi' ? parsed.data : null;
-        if(!data || !Array.isArray(data.stores) || !data.stores.every(s => s && typeof s.id === 'string' && typeof s.name === 'string')){
-          throw new Error('format');
-        }
-        const incoming = {
-          stores: data.stores,
-          history: Array.isArray(data.history) ? data.history.filter(h => h && typeof h.id === 'string') : [],
-          genres: Array.isArray(data.genres) && data.genres.length ? data.genres.filter(g => typeof g === 'string') : DEFAULT_GENRES.slice(),
-          visitCounter: Number(data.visitCounter) || 0,
-          genreCooldowns: data.genreCooldowns && typeof data.genreCooldowns === 'object' ? data.genreCooldowns : {},
-          tierCooldowns: data.tierCooldowns && typeof data.tierCooldowns === 'object' ? data.tierCooldowns : {},
-          monthlyBudget: Number(data.monthlyBudget) > 0 ? Number(data.monthlyBudget) : null,
-          household: normalizeHousehold(data.household),
-        };
-        if(!confirm('いまのデータを、ファイルの内容（' + incoming.stores.length + '店）で置き換えます。よろしいですか？\n（先に「書き出す」で今のデータを保存しておくと安心です）')) return;
-        // 読み込みデータは loadData と同じ正規化を通す
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
-        state = loadData();
-        editingId = null; phase = 'idle'; result = null;
-        save();
-        refreshGenreSelectOptions();
-        renderAll();
-        setBackupStatus('復元しました（' + state.stores.length + '店）');
-      }catch(e){
-        setBackupStatus('このファイルは復元できません（メシくじのバックアップではないようです）', true);
-      }
-    };
-    reader.readAsText(file);
-  }
 
   /* ================= アカウント・端末間同期 ================= */
   // Googleログイン（IDトークン）→ APIがセッショントークンを発行 → state全体をクラウドに保存。
