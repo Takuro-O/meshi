@@ -93,7 +93,9 @@
     animation:mg-stamp 0.3s 0.35s cubic-bezier(.34,1.6,.6,1) forwards;
   }
 
-  .reveal-actions{display:flex;gap:8px;animation:mg-fade-up 0.35s ease-out forwards;}
+  .reveal-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;animation:mg-fade-up 0.35s ease-out forwards;}
+  .btn-reroll{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-red);color:#fff;}
+  .btn-sample{margin-top:8px;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;background:var(--c-paper);border:1px solid var(--c-indigo);color:var(--c-indigo);}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
   .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
   .budget-chips{display:flex;flex-wrap:wrap;gap:6px;}
@@ -234,6 +236,12 @@
     <div id="tierBreakdown" class="tier-breakdown"></div>
   </section>
 
+  <section id="tierPanel" class="panel" style="display:none;">
+    <div class="exclude-title">💴 今日の予算感</div>
+    <p class="exclude-sub">選んだ価格帯の店だけから引きます（選ばなければ、すべて）</p>
+    <div id="tierChips" class="exclude-chips exclude-chips-grid"></div>
+  </section>
+
   <section id="excludePanel" class="panel" style="display:none;">
     <div class="exclude-title">🎯 今日は気分じゃないジャンル</div>
     <p class="exclude-sub">タップすると、そのジャンルの店を今回だけ除外します</p>
@@ -360,6 +368,7 @@
 
   let state = loadData();
   const excludedGenres = new Set();
+  const selectedTiers = new Set();   // 空 = すべての価格帯
   let phase = 'idle'; // idle | drawing | revealed
   let result = null;
   let editingId = null;
@@ -434,7 +443,7 @@
   }
 
   function candidates(){
-    return state.stores.filter(s => !excludedGenres.has(s.genre) && isEligible(s));
+    return state.stores.filter(s => !excludedGenres.has(s.genre) && (selectedTiers.size === 0 || selectedTiers.has(s.tier)) && isEligible(s));
   }
 
   function refreshGenreSelectOptions(){
@@ -583,8 +592,9 @@
     return list[list.length-1];
   }
 
-  function spin(){
-    const list = candidates();
+  function spin(excludeId){
+    let list = candidates();
+    if(excludeId) list = list.filter(s => s.id !== excludeId);   // 引き直しでは直前の店を除く
     if(list.length === 0 || phase !== 'idle') return;
     result = null;
     phase = 'drawing';
@@ -594,6 +604,55 @@
       phase = 'revealed';
       renderMachine();
     }, 700);
+  }
+
+  function reroll(){
+    if(phase !== 'revealed' || !result) return;
+    const prevId = result.id;
+    if(candidates().filter(s => s.id !== prevId).length === 0) return;
+    phase = 'idle';
+    spin(prevId);
+    haptic();
+  }
+
+  // 初回用のサンプル（あとから自由に編集・削除できる）
+  const SAMPLE_STORES = [
+    ['駅前のラーメン屋','ラーメン',900], ['いつものうどん屋','うどん',700], ['牛丼チェーン','牛丼',600],
+    ['回転寿司','寿司',1800], ['ご褒美の焼肉','焼肉',4000], ['カレー屋さん','カレー',1000],
+    ['ファミレス','ファミレス',1200], ['中華の定食屋','中華',1000], ['カフェでランチ','カフェ',1300],
+    ['洋食屋さん','洋食',1600],
+  ];
+  function addSamples(){
+    if(state.stores.length > 0) return;
+    SAMPLE_STORES.forEach(([name, genre, budget]) => {
+      if(!state.genres.includes(genre)) state.genres.push(genre);
+      state.stores.push({ id: uid(), name, budget, genre, tier: classifyTier(budget), visits: 0, favorite: 3, lastVisitAt: null });
+    });
+    save();
+    haptic();
+    refreshGenreSelectOptions();
+    renderAll();
+  }
+
+  function toggleTier(tier){
+    if(selectedTiers.has(tier)) selectedTiers.delete(tier); else selectedTiers.add(tier);
+    haptic();
+    renderAll();
+  }
+
+  function renderTierFilter(){
+    const panel = document.getElementById('tierPanel');
+    if(state.stores.length === 0){ panel.style.display = 'none'; return; }
+    panel.style.display = 'block';
+    const counts = { '安め':0, '普通':0, '高め':0 };
+    state.stores.filter(s => isEligible(s) && !excludedGenres.has(s.genre)).forEach(s => { if(counts[s.tier] != null) counts[s.tier]++; });
+    const labels = { '安め':`安め（〜¥${TIER_LOW_MAX.toLocaleString()}）`, '普通':'普通', '高め':`高め（¥${TIER_HIGH_MIN.toLocaleString()}〜）` };
+    document.getElementById('tierChips').innerHTML = ['安め','普通','高め'].map(t => `
+      <button class="chip tappable${selectedTiers.has(t)?' excluded':''}" onclick="toggleTier('${t}')">
+        <span class="box">${selectedTiers.has(t) ? '✓' : ''}</span>
+        <span>${labels[t]}</span>
+        <span class="pct">${counts[t]}店</span>
+      </button>`).join('');
   }
 
   function confirmVisit(){
@@ -675,6 +734,7 @@
           </div>
           <div class="reveal-actions">
             <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
+            ${list.some(s => s.id !== result.id) ? `<button class="btn-reroll tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
             <a class="btn-map tappable" href="${esc(mapUrl(result.name))}" target="_blank" rel="noopener noreferrer">📍 地図</a>
             <button class="btn-cancel tappable" onclick="dismissResult()">✕ やめる</button>
           </div>
@@ -682,13 +742,15 @@
     }else{
       let msg;
       if(list.length > 0){
-        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? `（${excludedGenres.size}ジャンルを除外中）` : '');
+        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? `（${excludedGenres.size}ジャンルを除外中）` : '') + (selectedTiers.size > 0 ? `（価格帯：${[...selectedTiers].join('・')}）` : '');
       }else if(state.stores.length > 0){
-        msg = '選べるお店がありません（お休み中 or 除外中）';
+        msg = '選べるお店がありません（お休み中・除外中・価格帯の指定を確認してね）';
       }else{
         msg = 'まずはお店を登録しよう';
       }
-      resultArea.innerHTML = `<span class="status-text">${msg}</span>`;
+      const sampleBtn = state.stores.length === 0
+        ? `<button class="btn-sample tappable" onclick="addSamples()">サンプルのお店を入れてみる</button>` : '';
+      resultArea.innerHTML = `<span class="status-text">${msg}</span>${sampleBtn}`;
     }
 
     spinBtn.disabled = list.length === 0 || phase !== 'idle';
@@ -839,6 +901,7 @@
   function renderAll(){
     renderMachine();
     renderMonthSummary();
+    renderTierFilter();
     renderExclude();
     renderGenreSettings();
     renderList();
