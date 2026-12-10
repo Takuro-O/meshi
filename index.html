@@ -84,6 +84,8 @@
   .reveal-actions{display:flex;gap:8px;animation:mg-fade-up 0.35s ease-out forwards;}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
   .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
+  .btn-map{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-indigo);color:var(--c-indigo);text-decoration:none;}
+  .icon-btn.map{text-decoration:none;color:var(--c-indigo);}
 
   .status-text{font-size:12px;color:var(--c-sub);text-align:center;padding:0 12px;}
 
@@ -605,6 +607,11 @@
     return esc(String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
   }
 
+  // 店名からGoogleマップの検索結果を開くURL（APIキー不要）
+  function mapUrl(name){
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name);
+  }
+
   function renderMachine(){
     const box = document.getElementById('box');
     const resultArea = document.getElementById('resultArea');
@@ -627,6 +634,7 @@
           </div>
           <div class="reveal-actions">
             <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
+            <a class="btn-map tappable" href="${esc(mapUrl(result.name))}" target="_blank" rel="noopener noreferrer">📍 地図</a>
             <button class="btn-cancel tappable" onclick="dismissResult()">✕ やめる</button>
           </div>
         </div>`;
@@ -724,6 +732,7 @@
         <div class="store-row-top">
           <span class="name">${esc(s.name)}</span>
           <div class="store-row-actions">
+            <a class="icon-btn map tappable" href="${esc(mapUrl(s.name))}" target="_blank" rel="noopener noreferrer" aria-label="地図で開く">📍</a>
             <button class="icon-btn edit tappable" onclick="startEdit('${s.id}')">✏️</button>
             <button class="icon-btn del tappable" onclick="removeStore('${s.id}')">🗑</button>
           </div>
