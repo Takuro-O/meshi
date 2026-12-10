@@ -84,6 +84,10 @@
   .reveal-actions{display:flex;gap:8px;animation:mg-fade-up 0.35s ease-out forwards;}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
   .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
+  .budget-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .budget-chip{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);}
+  .budget-chip.active{background:var(--c-indigo);border-color:var(--c-indigo);color:#fff;}
+  .budget-hint{font-size:11px;color:var(--c-sub);margin:0;line-height:1.5;}
   .btn-map{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-indigo);color:var(--c-indigo);text-decoration:none;}
   .icon-btn.map{text-decoration:none;color:var(--c-indigo);}
 
@@ -230,10 +234,12 @@
       <select id="genreInput" class="genre-select">
         <option value="" disabled selected>ジャンルを選択</option>
       </select>
+      <div id="budgetChips" class="budget-chips"></div>
       <div class="form-row-inline">
-        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="予算目安（円）">
+        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="予算目安（円）※任意">
         <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
       </div>
+      <p class="budget-hint">予算は空欄でもOK。目安：800円以下＝得 ／ 2,000円以上＝高 ／ その間＝並</p>
     </div>
   </section>
 
@@ -293,6 +299,8 @@
   const STORAGE_KEY = 'meshi-gacha-data';
   const DEFAULT_GENRES = ['焼肉','ラーメン','うどん','牛丼','寿司','イタリアン','洋食','中華','和食','カフェ','カレー','焼き鳥','ハンバーガー','ファミレス','その他'];
   const TIER_MARK = { '高め':'高', '普通':'並', '安め':'得' };
+  const TIER_LOW_MAX = 800;     // この金額以下は「安め」
+  const TIER_HIGH_MIN = 2000;   // この金額以上は「高め」
 
   function genreOptionsHtml(selected){
     return state.genres.map(g => `<option value="${esc(g)}"${g===selected?' selected':''}>${esc(g)}</option>`).join('');
@@ -309,13 +317,11 @@
           genre: 'その他',
           ...s,
         }));
-        // 既存データに tier が無い店だけ、読み込み時点の平均予算で一度だけ算出して固定する
-        const loadedAvg = data.stores.length
-          ? data.stores.reduce((a,s)=>a+s.budget,0) / data.stores.length
-          : 0;
+        // 価格帯は予算から固定の金額基準で決める（登録順や店数で変わらない）
         data.stores = data.stores.map(s => ({
           ...s,
-          tier: s.tier || classifyTier(s.budget, loadedAvg),
+          budget: (s.budget > 0) ? s.budget : null,
+          tier: classifyTier(s.budget),
         }));
         data.visitCounter = data.visitCounter || 0;
         data.genreCooldowns = data.genreCooldowns || {};
@@ -354,19 +360,27 @@
 
   const COOLDOWN = 3;
 
-  function avgBudget(){
-    if(state.stores.length === 0) return 0;
-    return state.stores.reduce((a,s)=>a+s.budget,0) / state.stores.length;
+  // 予算から価格帯を判定する純粋関数（固定の金額基準）。予算が未入力なら「普通」。
+  function classifyTier(budget){
+    if(!(budget > 0)) return '普通';
+    if(budget >= TIER_HIGH_MIN) return '高め';
+    if(budget <= TIER_LOW_MAX) return '安め';
+    return '普通';
   }
 
-  // 予算と、その時点の平均予算から価格帯を判定する純粋関数。
-  // 店に紐づく tier は登録・編集した瞬間にこれで計算して保存し、以後は再計算しない
-  // （そうしないと、後から店を増減するたびに既存店の価格帯が動いてしまうため）。
-  function classifyTier(budget, avg){
-    if(avg === 0) return '普通';
-    if(budget >= avg * 1.3) return '高め';
-    if(budget <= avg * 0.7) return '安め';
-    return '普通';
+  const BUDGET_PRESETS = [500, 1000, 1500, 2000, 3000, 5000];
+  function renderBudgetChips(){
+    const cur = Number(document.getElementById('budgetInput').value) || 0;
+    document.getElementById('budgetChips').innerHTML = BUDGET_PRESETS.map(v =>
+      `<button type="button" class="budget-chip tappable${cur===v?' active':''}" onclick="pickBudget(${v})">約¥${v.toLocaleString()}</button>`
+    ).join('');
+  }
+  function pickBudget(v){
+    const el = document.getElementById('budgetInput');
+    el.value = (Number(el.value) === v) ? '' : String(v);   // もう一度押すと解除
+    renderBudgetChips();
+    updateAddBtn();
+    haptic();
   }
 
   function storeCooldownLeft(store){
@@ -472,8 +486,10 @@
 
   function parseStoreInput(name, budgetStr, genre){
     const trimmedName = (name || '').trim();
-    const budget = Number(budgetStr);
-    if(!trimmedName || !budgetStr || Number.isNaN(budget) || budget <= 0 || !genre) return null;
+    const raw = String(budgetStr || '').trim();
+    const budget = raw === '' ? null : Number(raw);
+    if(!trimmedName || !genre) return null;
+    if(budget !== null && (Number.isNaN(budget) || budget <= 0)) return null;
     return { name: trimmedName, budget, genre };
   }
 
@@ -483,11 +499,12 @@
     const genreInput = document.getElementById('genreInput');
     const parsed = parseStoreInput(nameInput.value, budgetInput.value, genreInput.value);
     if(!parsed) return;
-    const tier = classifyTier(parsed.budget, avgBudget());
+    const tier = classifyTier(parsed.budget);
     state.stores.push({ id: uid(), ...parsed, tier, visits: 0, favorite: 3, lastVisitAt: null });
     save();
     nameInput.value = '';
     budgetInput.value = '';
+    renderBudgetChips();
     genreInput.selectedIndex = 0;
     haptic();
     renderAll();
@@ -517,7 +534,7 @@
     const genreEl = document.getElementById('edit-genre-' + id);
     const parsed = parseStoreInput(nameEl.value, budgetEl.value, genreEl.value);
     if(!parsed) return;
-    const tier = classifyTier(parsed.budget, avgBudget());
+    const tier = classifyTier(parsed.budget);
     state.stores = state.stores.map(s => s.id === id ? { ...s, ...parsed, tier } : s);
     save();
     haptic();
@@ -630,7 +647,7 @@
             <div class="hanko">${TIER_MARK[tier] || '並'}</div>
             <span class="name mg-display">${esc(result.name)}</span>
             <span class="genre">${esc(result.genre)}</span>
-            <span class="budget">予算目安 ¥${result.budget.toLocaleString()}</span>
+            ${result.budget ? `<span class="budget">予算目安 ¥${result.budget.toLocaleString()}</span>` : ''}
           </div>
           <div class="reveal-actions">
             <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
@@ -701,7 +718,7 @@
           <div class="store-edit">
             <input id="edit-name-${s.id}" type="text" value="${esc(s.name)}" placeholder="店名">
             <select id="edit-genre-${s.id}">${genreOptionsHtml(s.genre)}</select>
-            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget}" placeholder="予算目安（円）">
+            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="予算目安（円）※任意">
             <div class="store-edit-actions">
               <button class="btn-save-edit tappable" onclick="saveEdit('${s.id}')">保存</button>
               <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
@@ -739,7 +756,7 @@
         </div>
         <div class="store-row-meta">
           <span class="tier-dot ${tier}"></span>
-          <span>${esc(s.genre)} ・ ¥${s.budget.toLocaleString()} ・ ${s.visits}回</span>
+          <span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() : '予算未設定'} ・ ${s.visits}回</span>
         </div>
         <div class="stars-row">
           <span class="stars-label">好み</span>
@@ -812,7 +829,7 @@
   document.getElementById('app').addEventListener('input', (e) => {
     if(!e.target.matches('.numeric-input')) return;
     e.target.value = e.target.value.replace(/[^0-9]/g,'');
-    if(e.target.id === 'budgetInput') updateAddBtn();
+    if(e.target.id === 'budgetInput'){ updateAddBtn(); renderBudgetChips(); }
   });
 
   function updateAddBtn(){
@@ -824,6 +841,7 @@
   }
 
   refreshGenreSelectOptions();
+  renderBudgetChips();
   renderAll();
 
   /* ================= アカウント・端末間同期 ================= */
