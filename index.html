@@ -821,7 +821,7 @@
   // Googleログイン（IDトークン）→ APIがセッショントークンを発行 → state全体をクラウドに保存。
   // ログインしない場合は従来どおり localStorage のみで動作する。
   const API_BASE = 'https://meshi-api.takstore.workers.dev';
-  const GOOGLE_CLIENT_ID = '';   // ← Google Cloud で発行したクライアントIDを入れる
+  const GOOGLE_CLIENT_ID = '276283944715-5uvt5kqpogs9tgg67jpcofm7qpjvgevm.apps.googleusercontent.com';  // 公開して問題ないOAuthクライアントID
   const SESSION_KEY = 'meshi-session';
   const SYNC_META_KEY = 'meshi-sync-meta';   // { version }
   const SYNC_DIRTY_KEY = 'meshi-sync-dirty';
