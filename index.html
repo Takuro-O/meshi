@@ -95,6 +95,16 @@
 
   .reveal-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;animation:mg-fade-up 0.35s ease-out forwards;}
   .btn-reroll{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-red);color:#fff;}
+  .goal-box{margin-top:14px;padding-top:14px;border-top:1px dashed var(--c-line);display:flex;flex-direction:column;gap:8px;}
+  .goal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--c-ink);font-weight:700;}
+  .goal-bar{height:10px;border-radius:999px;background:var(--c-line);overflow:hidden;}
+  .goal-bar > span{display:block;height:100%;border-radius:999px;background:var(--c-indigo);transition:width .3s ease;}
+  .goal-bar > span.warn{background:var(--c-gold);}
+  .goal-bar > span.over{background:var(--c-red);}
+  .goal-sub{font-size:12px;color:var(--c-sub);line-height:1.6;}
+  .goal-form{display:flex;gap:8px;}
+  .goal-form input{flex:1;min-width:0;}
+  .skip-tag{font-size:11px;color:var(--c-sub);background:var(--c-paper);border:1px solid var(--c-line);border-radius:999px;padding:2px 8px;}
   .btn-sample{margin-top:8px;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;background:var(--c-paper);border:1px solid var(--c-indigo);color:var(--c-indigo);}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
   .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
@@ -234,6 +244,7 @@
     <div class="section-title">📅 今月の外食</div>
     <div id="monthStats" class="month-stats"></div>
     <div id="tierBreakdown" class="tier-breakdown"></div>
+    <div id="goalBox" class="goal-box"></div>
   </section>
 
   <section id="tierPanel" class="panel" style="display:none;">
@@ -358,12 +369,13 @@
         data.visitCounter = data.visitCounter || 0;
         data.genreCooldowns = data.genreCooldowns || {};
         data.tierCooldowns = data.tierCooldowns || {};
+        data.monthlyBudget = data.monthlyBudget > 0 ? data.monthlyBudget : null;
         data.genres = (data.genres && data.genres.length) ? data.genres : DEFAULT_GENRES.slice();
         data.history = data.history || [];
         return data;
       }
     }catch(e){}
-    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice() };
+    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice(), monthlyBudget: null };
   }
 
   let state = loadData();
@@ -581,8 +593,59 @@
     renderAll();
   }
 
+  // ---- 学習：「やめる」が多い店は出にくく、「行った」が多い店は出やすく ----
+  const SKIP_PENALTY = 0.25;   // やめる1回ぶんの減衰
+  const VISIT_BONUS = 0.1;     // 行った1回ぶんの加点（最大8回）
+  function learnFactor(store){
+    const skips = Math.min(store.skips || 0, 4);
+    const visits = Math.min(store.visits || 0, 8);
+    return Math.min(2, Math.max(0.2, 1 + VISIT_BONUS * visits - SKIP_PENALTY * skips));
+  }
+
+  // ---- 月の予算：ペースが速いときは高めの店を出にくくする ----
+  function monthSpent(){
+    return thisMonthHistory().reduce((a,h) => a + (h.budget || 0), 0);
+  }
+  // 戻り値: { status: 'none'|'relaxed'|'ok'|'tight'|'over', pace, remaining }
+  function budgetPace(now = new Date()){
+    const goal = state.monthlyBudget;
+    if(!(goal > 0)) return { status: 'none' };
+    const spent = monthSpent();
+    const remaining = goal - spent;
+    if(remaining <= 0) return { status: 'over', pace: 0, remaining };
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysLeft = daysInMonth - now.getDate() + 1;   // 今日を含む
+    const pace = (remaining / goal) / (daysLeft / daysInMonth);   // 1 = 予定どおり
+    const status = pace >= 1.2 ? 'relaxed' : pace >= 0.8 ? 'ok' : 'tight';
+    return { status, pace, remaining };
+  }
+  const TIER_WEIGHT_BY_STATUS = {
+    none:    { '高め':1,    '普通':1,   '安め':1   },
+    relaxed: { '高め':1.3,  '普通':1,   '安め':1   },
+    ok:      { '高め':1,    '普通':1,   '安め':1   },
+    tight:   { '高め':0.3,  '普通':1,   '安め':1.3 },
+    over:    { '高め':0.05, '普通':0.5, '安め':1.5 },
+  };
+  function weightOf(store, pace){
+    const base = store.favorite || 1;
+    const tierW = (TIER_WEIGHT_BY_STATUS[pace.status] || TIER_WEIGHT_BY_STATUS.none)[store.tier] ?? 1;
+    return base * learnFactor(store) * tierW;
+  }
+
+  function addSkip(id, amount){
+    state.stores = state.stores.map(s => s.id === id ? { ...s, skips: (s.skips || 0) + amount } : s);
+    save();
+  }
+  function resetSkips(id){
+    state.stores = state.stores.map(s => s.id === id ? { ...s, skips: 0 } : s);
+    save();
+    haptic();
+    renderAll();
+  }
+
   function pickWeighted(list){
-    const weights = list.map(s => s.favorite || 1);
+    const pace = budgetPace();
+    const weights = list.map(s => weightOf(s, pace));
     const total = weights.reduce((a,b)=>a+b,0);
     let r = Math.random()*total;
     for(let i=0;i<list.length;i++){
@@ -610,6 +673,7 @@
     if(phase !== 'revealed' || !result) return;
     const prevId = result.id;
     if(candidates().filter(s => s.id !== prevId).length === 0) return;
+    addSkip(prevId, 0.5);   // 引き直しは軽い「いまいち」
     phase = 'idle';
     spin(prevId);
     haptic();
@@ -659,7 +723,7 @@
     if(!result) return;
     const tier = result.tier;
     state.visitCounter += 1;
-    state.stores = state.stores.map(s => s.id === result.id ? {...s, visits: s.visits+1, lastVisitAt: state.visitCounter} : s);
+    state.stores = state.stores.map(s => s.id === result.id ? {...s, visits: s.visits+1, lastVisitAt: state.visitCounter, skips: 0} : s);
     state.genreCooldowns[result.genre] = state.visitCounter;
     if(tier === '高め'){
       state.tierCooldowns[tier] = state.visitCounter;
@@ -674,6 +738,7 @@
   }
 
   function dismissResult(){
+    if(result) addSkip(result.id, 1);   // やめる＝その店は今日は気分じゃない
     phase = 'idle';
     result = null;
     renderMachine();
@@ -849,6 +914,7 @@
           <span class="stars">${stars}</span>
         </div>
         ${cooldownHtml}
+        ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${s.id}')" title="タップでリセット">出にくい状態（タップでリセット）</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -898,9 +964,57 @@
     `).join('');
   }
 
+  function renderBudgetGoal(){
+    const box = document.getElementById('goalBox');
+    // 入力中に再描画で入力欄が消えないよう、フォームが開いていて入力中なら触らない
+    const active = document.activeElement;
+    if(active && active.id === 'goalInput') return;
+    const goal = state.monthlyBudget;
+    if(!(goal > 0)){
+      box.innerHTML = `
+        <div class="goal-head"><span>🎯 今月の予算</span></div>
+        <div class="goal-sub">予算を決めておくと、使いすぎそうなときは高めの店を出にくくします。</div>
+        <div class="goal-form">
+          <input id="goalInput" type="text" inputmode="numeric" class="numeric-input" placeholder="例：30000">
+          <button class="account-btn tappable" onclick="saveGoal()">設定</button>
+        </div>`;
+      return;
+    }
+    const spent = monthSpent();
+    const pct = Math.min(100, Math.round(spent / goal * 100));
+    const pace = budgetPace();
+    const remainText = pace.remaining >= 0
+      ? `残り ¥${pace.remaining.toLocaleString()}`
+      : `¥${Math.abs(pace.remaining).toLocaleString()} オーバー`;
+    const notes = {
+      relaxed: 'ペースは余裕あり。高めの店も少し出やすくしています。',
+      ok: 'ペースは順調です。',
+      tight: 'ペースが速めです。高めの店を出にくくしています。',
+      over: '今月の予算を超えました。安めの店を優先して出しています。',
+    };
+    box.innerHTML = `
+      <div class="goal-head"><span>🎯 今月の予算 ¥${goal.toLocaleString()}</span><button class="account-btn tappable" onclick="clearGoal()">変更</button></div>
+      <div class="goal-bar"><span class="${pace.status==='over'?'over':pace.status==='tight'?'warn':''}" style="width:${pct}%"></span></div>
+      <div class="goal-sub"><b>¥${spent.toLocaleString()}</b> 使用（${pct}%）・${remainText}<br>${notes[pace.status] || ''}</div>`;
+  }
+  function saveGoal(){
+    const v = Number(document.getElementById('goalInput').value);
+    if(!(v > 0)) return;
+    state.monthlyBudget = Math.round(v);
+    save();
+    haptic();
+    renderAll();
+  }
+  function clearGoal(){
+    state.monthlyBudget = null;
+    save();
+    renderAll();
+  }
+
   function renderAll(){
     renderMachine();
     renderMonthSummary();
+    renderBudgetGoal();
     renderTierFilter();
     renderExclude();
     renderGenreSettings();
@@ -976,6 +1090,7 @@
           visitCounter: Number(data.visitCounter) || 0,
           genreCooldowns: data.genreCooldowns && typeof data.genreCooldowns === 'object' ? data.genreCooldowns : {},
           tierCooldowns: data.tierCooldowns && typeof data.tierCooldowns === 'object' ? data.tierCooldowns : {},
+          monthlyBudget: Number(data.monthlyBudget) > 0 ? Number(data.monthlyBudget) : null,
         };
         if(!confirm('いまのデータを、ファイルの内容（' + incoming.stores.length + '店）で置き換えます。よろしいですか？\n（先に「書き出す」で今のデータを保存しておくと安心です）')) return;
         // 読み込みデータは loadData と同じ正規化を通す
@@ -1029,7 +1144,9 @@
     const byId = new Map();
     for(const s of [...(a.stores||[]), ...(b.stores||[])]){
       const cur = byId.get(s.id);
-      if(!cur || (s.visits||0) > (cur.visits||0)) byId.set(s.id, s);
+      const skips = Math.max(s.skips||0, cur ? (cur.skips||0) : 0);
+      if(!cur || (s.visits||0) > (cur.visits||0)) byId.set(s.id, { ...s, skips });
+      else byId.set(s.id, { ...cur, skips });
     }
     const hist = new Map();
     for(const h of [...(a.history||[]), ...(b.history||[])]) hist.set(h.id, h);
@@ -1047,6 +1164,7 @@
       visitCounter: Math.max(a.visitCounter||0, b.visitCounter||0),
       genreCooldowns: maxMap(a.genreCooldowns, b.genreCooldowns),
       tierCooldowns: maxMap(a.tierCooldowns, b.tierCooldowns),
+      monthlyBudget: a.monthlyBudget > 0 ? a.monthlyBudget : (b.monthlyBudget > 0 ? b.monthlyBudget : null),
     };
   }
 
