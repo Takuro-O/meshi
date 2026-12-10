@@ -372,7 +372,7 @@
       <ul class="how-list">
         <li><b>★が多いお店ほど出やすい</b><br>登録店の★（1〜5）が、そのまま当たりやすさになります。</li>
         <li><b>「行った」が多いお店は少し出やすい</b><br>よく通うお店は、少しずつ出やすくなります。</li>
-        <li><b>「やめる」が続くお店は出にくい</b><br>候補が合わなかったお店は、出にくくなります。お店一覧でタップすると元に戻せます。</li>
+        <li><b>「引き直す」が続くお店は出にくい</b><br>引き直したお店は、少しずつ出にくくなります。お店一覧でタップすると元に戻せます。</li>
         <li><b>行ったお店はしばらくお休み</b><br>同じお店・同じジャンル・高めのお店は、<span id="howCooldown"></span>回のあいだ続けて出ません。</li>
         <li><b>予算ペースにあわせる</b><br>今月の予算を決めていると、使いすぎそうなときは高めの店を出にくく、安めの店を出やすくします。</li>
         <li><b>価格帯の目安</b><br><span id="howTiers"></span></li>
@@ -794,7 +794,7 @@
     if(phase !== 'revealed' || !result) return;
     const prevId = result.id;
     if(candidates().filter(s => s.id !== prevId).length === 0) return;
-    addSkip(prevId, 0.5);   // 引き直しは軽い「いまいち」
+    addSkip(prevId, 1);   // 引き直し＝その店は今日は気分じゃない（出にくくなる）
     phase = 'idle';
     spin(prevId);
     haptic();
@@ -932,7 +932,7 @@
           </div>
           <div class="reveal-links">
             <a class="btn-route tappable" href="${esc(mapUrl(result.name))}" target="_blank" rel="noopener noreferrer">📍 地図</a>
-            <button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>
+            ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
           </div>
         </div>`;
     }else{
@@ -1045,7 +1045,7 @@
           <span class="stars">${stars}</span>
         </div>
         ${cooldownHtml}
-        ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${s.id}')" title="タップで元に戻す">「やめる」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
+        ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${s.id}')" title="タップで元に戻す">「引き直す」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
       </div>`;
     }).join('');
   }
