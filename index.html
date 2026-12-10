@@ -104,6 +104,10 @@
   .goal-sub{font-size:12px;color:var(--c-sub);line-height:1.6;}
   .goal-form{display:flex;gap:8px;}
   .goal-form input{flex:1;min-width:0;}
+  .household-row{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:6px;}
+  .stepper{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--c-ink);font-weight:700;}
+  .stepper b{min-width:1.6em;text-align:center;font-size:18px;}
+  .stepper button{width:34px;height:34px;border-radius:50%;border:1px solid var(--c-line);background:var(--c-surface);font-size:18px;line-height:1;color:var(--c-indigo);}
   .skip-tag{font-size:11px;color:var(--c-sub);background:var(--c-paper);border:1px solid var(--c-line);border-radius:999px;padding:2px 8px;}
   .btn-sample{margin-top:8px;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;background:var(--c-paper);border:1px solid var(--c-indigo);color:var(--c-indigo);}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
@@ -259,6 +263,19 @@
     <div id="excludeChips" class="exclude-chips exclude-chips-grid"></div>
   </section>
 
+  <section class="panel" id="householdPanel">
+    <div class="section-title">👨‍👩‍👧 家族の人数</div>
+    <div class="household-row">
+      <div class="stepper">大人
+        <button class="tappable" onclick="changeParty('adults',-1)" aria-label="大人を減らす">−</button><b id="adultCount">1</b><button class="tappable" onclick="changeParty('adults',1)" aria-label="大人を増やす">＋</button>
+      </div>
+      <div class="stepper">子ども
+        <button class="tappable" onclick="changeParty('children',-1)" aria-label="子どもを減らす">−</button><b id="childCount">0</b><button class="tappable" onclick="changeParty('children',1)" aria-label="子どもを増やす">＋</button>
+      </div>
+    </div>
+    <p class="budget-hint" id="householdNote"></p>
+  </section>
+
   <section class="panel">
     <div class="section-title">お店を登録</div>
     <div class="form-row">
@@ -268,10 +285,10 @@
       </select>
       <div id="budgetChips" class="budget-chips"></div>
       <div class="form-row-inline">
-        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="予算目安（円）※任意">
+        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="1人あたりの予算（円）※任意">
         <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
       </div>
-      <p class="budget-hint">予算は空欄でもOK。目安：800円以下＝得 ／ 2,000円以上＝高 ／ その間＝並</p>
+      <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝得 ／ 2,000円以上＝高 ／ その間＝並</p>
     </div>
   </section>
 
@@ -345,6 +362,23 @@
   const TIER_LOW_MAX = 800;     // この金額以下は「安め」
   const TIER_HIGH_MIN = 2000;   // この金額以上は「高め」
 
+  const CHILD_RATE = 0.5;   // 子どもは大人の半額で計算
+  function normalizeHousehold(h){
+    const a = Math.round(Number(h && h.adults));
+    const c = Math.round(Number(h && h.children));
+    return {
+      adults: Number.isFinite(a) ? Math.min(9, Math.max(1, a)) : 1,
+      children: Number.isFinite(c) ? Math.min(9, Math.max(0, c)) : 0,
+    };
+  }
+  // 1人あたりの金額 × この係数 ＝ 家族の合計
+  function partyFactor(){
+    const h = normalizeHousehold(state.household);
+    return h.adults + h.children * CHILD_RATE;
+  }
+  function partyTotal(unit){ return Math.round(unit * partyFactor()); }
+  function histAmount(h){ return h.total != null ? h.total : (h.budget || 0); }   // 古い履歴は1人ぶん
+
   function genreOptionsHtml(selected){
     return state.genres.map(g => `<option value="${esc(g)}"${g===selected?' selected':''}>${esc(g)}</option>`).join('');
   }
@@ -370,12 +404,13 @@
         data.genreCooldowns = data.genreCooldowns || {};
         data.tierCooldowns = data.tierCooldowns || {};
         data.monthlyBudget = data.monthlyBudget > 0 ? data.monthlyBudget : null;
+        data.household = normalizeHousehold(data.household);
         data.genres = (data.genres && data.genres.length) ? data.genres : DEFAULT_GENRES.slice();
         data.history = data.history || [];
         return data;
       }
     }catch(e){}
-    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice(), monthlyBudget: null };
+    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice(), monthlyBudget: null, household: { adults: 1, children: 0 } };
   }
 
   let state = loadData();
@@ -604,7 +639,7 @@
 
   // ---- 月の予算：ペースが速いときは高めの店を出にくくする ----
   function monthSpent(){
-    return thisMonthHistory().reduce((a,h) => a + (h.budget || 0), 0);
+    return thisMonthHistory().reduce((a,h) => a + histAmount(h), 0);
   }
   // 戻り値: { status: 'none'|'relaxed'|'ok'|'tight'|'over', pace, remaining }
   function budgetPace(now = new Date()){
@@ -728,7 +763,7 @@
     if(tier === '高め'){
       state.tierCooldowns[tier] = state.visitCounter;
     }
-    state.history.unshift({ id: uid(), storeId: result.id, name: result.name, genre: result.genre, budget: result.budget, tier, date: new Date().toISOString() });
+    state.history.unshift({ id: uid(), storeId: result.id, name: result.name, genre: result.genre, budget: result.budget, total: result.budget ? partyTotal(result.budget) : 0, party: normalizeHousehold(state.household), tier, date: new Date().toISOString() });
     state.history = state.history.slice(0,100);
     save();
     haptic('heavy');
@@ -795,7 +830,7 @@
             <div class="hanko">${TIER_MARK[tier] || '並'}</div>
             <span class="name mg-display">${esc(result.name)}</span>
             <span class="genre">${esc(result.genre)}</span>
-            ${result.budget ? `<span class="budget">予算目安 ¥${result.budget.toLocaleString()}</span>` : ''}
+            ${result.budget ? `<span class="budget">予算目安 ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? `/人 ・ 家族 ¥${partyTotal(result.budget).toLocaleString()}` : ''}</span>` : ''}
           </div>
           <div class="reveal-actions">
             <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
@@ -869,7 +904,7 @@
           <div class="store-edit">
             <input id="edit-name-${s.id}" type="text" value="${esc(s.name)}" placeholder="店名">
             <select id="edit-genre-${s.id}">${genreOptionsHtml(s.genre)}</select>
-            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="予算目安（円）※任意">
+            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="1人あたりの予算（円）※任意">
             <div class="store-edit-actions">
               <button class="btn-save-edit tappable" onclick="saveEdit('${s.id}')">保存</button>
               <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
@@ -907,7 +942,7 @@
         </div>
         <div class="store-row-meta">
           <span class="tier-dot ${tier}"></span>
-          <span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() : '予算未設定'} ・ ${s.visits}回</span>
+          <span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? `/人（家族 ¥${partyTotal(s.budget).toLocaleString()}）` : '') : '予算未設定'} ・ ${s.visits}回</span>
         </div>
         <div class="stars-row">
           <span class="stars-label">好み</span>
@@ -943,7 +978,7 @@
 
   function renderMonthSummary(){
     const mh = thisMonthHistory();
-    const total = mh.reduce((a,h)=>a+(h.budget||0), 0);
+    const total = mh.reduce((a,h)=>a+histAmount(h), 0);
     const statsEl = document.getElementById('monthStats');
     const tierEl = document.getElementById('tierBreakdown');
 
@@ -1011,8 +1046,27 @@
     renderAll();
   }
 
+  function renderHousehold(){
+    const h = normalizeHousehold(state.household);
+    document.getElementById('adultCount').textContent = h.adults;
+    document.getElementById('childCount').textContent = h.children;
+    const f = partyFactor();
+    document.getElementById('householdNote').textContent = f === 1
+      ? '予算は「大人1人あたり」で登録します。人数を入れると、「行った」の金額を 1人あたり × 人数 で記録します（子どもは大人の半額で計算）。'
+      : `いまは大人1人あたりの金額の ${f} 人ぶんで計算します（子どもは大人の半額）。例：1人¥1,000 → 家族 ¥${partyTotal(1000).toLocaleString()}`;
+  }
+  function changeParty(kind, delta){
+    const h = normalizeHousehold(state.household);
+    h[kind] = h[kind] + delta;
+    state.household = normalizeHousehold(h);
+    save();
+    haptic();
+    renderAll();
+  }
+
   function renderAll(){
     renderMachine();
+    renderHousehold();
     renderMonthSummary();
     renderBudgetGoal();
     renderTierFilter();
@@ -1091,6 +1145,7 @@
           genreCooldowns: data.genreCooldowns && typeof data.genreCooldowns === 'object' ? data.genreCooldowns : {},
           tierCooldowns: data.tierCooldowns && typeof data.tierCooldowns === 'object' ? data.tierCooldowns : {},
           monthlyBudget: Number(data.monthlyBudget) > 0 ? Number(data.monthlyBudget) : null,
+          household: normalizeHousehold(data.household),
         };
         if(!confirm('いまのデータを、ファイルの内容（' + incoming.stores.length + '店）で置き換えます。よろしいですか？\n（先に「書き出す」で今のデータを保存しておくと安心です）')) return;
         // 読み込みデータは loadData と同じ正規化を通す
@@ -1165,6 +1220,7 @@
       genreCooldowns: maxMap(a.genreCooldowns, b.genreCooldowns),
       tierCooldowns: maxMap(a.tierCooldowns, b.tierCooldowns),
       monthlyBudget: a.monthlyBudget > 0 ? a.monthlyBudget : (b.monthlyBudget > 0 ? b.monthlyBudget : null),
+      household: normalizeHousehold(a.household || b.household),
     };
   }
 
