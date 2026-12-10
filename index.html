@@ -25,7 +25,7 @@
     --c-paper:#FBF9F4;
     --c-surface:#FFFFFF;
     --c-ink:#2B2B28;
-    --c-sub:#8C8577;
+    --c-sub:#6B665A;
     --c-line:#E6E1D6;
     --c-red:#C6432A;
     --c-gold:#B8901F;
@@ -104,6 +104,23 @@
   .goal-sub{font-size:12px;color:var(--c-sub);line-height:1.6;}
   .goal-form{display:flex;gap:8px;}
   .goal-form input{flex:1;min-width:0;}
+  .goal-form input, .settings-goal input{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;}
+  .goal-link{align-self:flex-start;font-size:13px;font-weight:700;color:var(--c-indigo);padding:6px 0;}
+  .settings-body{max-height:none !important;overflow:visible !important;gap:18px !important;}
+  .settings-block{display:flex;flex-direction:column;gap:8px;}
+  .settings-block h3{margin:0;font-size:13px;font-weight:700;color:var(--c-ink);}
+  .settings-goal{display:flex;gap:8px;}
+  .settings-goal input{flex:1;min-width:0;}
+  .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:999px;background:var(--c-ink);color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:mg-fade-up .25s ease-out;}
+  .toast button{color:#FFD9A0;font-weight:700;font-size:14px;white-space:nowrap;padding:2px 4px;}
+  .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;}
+  .sheet{width:100%;max-width:520px;background:var(--c-surface);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mg-fade-up .25s ease-out;}
+  .sheet h2{margin:0;font-size:17px;color:var(--c-ink);}
+  .sheet p{margin:0;font-size:13px;line-height:1.7;color:var(--c-sub);}
+  .sheet-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px;}
+  .sheet-actions .primary{padding:13px;border-radius:999px;background:var(--c-red);color:#fff;font-weight:700;font-size:14px;}
+  .sheet-actions .secondary{padding:12px;border-radius:999px;border:1px solid var(--c-line);color:var(--c-ink);font-weight:700;font-size:14px;background:var(--c-surface);}
+  .sheet-actions .text{padding:10px;color:var(--c-sub);font-size:13px;}
   .household-row{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:6px;}
   .stepper{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--c-ink);font-weight:700;}
   .stepper b{min-width:1.6em;text-align:center;font-size:18px;}
@@ -263,19 +280,6 @@
     <div id="excludeChips" class="exclude-chips exclude-chips-grid"></div>
   </section>
 
-  <section class="panel" id="householdPanel">
-    <div class="section-title">👨‍👩‍👧 家族の人数</div>
-    <div class="household-row">
-      <div class="stepper">大人
-        <button class="tappable" onclick="changeParty('adults',-1)" aria-label="大人を減らす">−</button><b id="adultCount">1</b><button class="tappable" onclick="changeParty('adults',1)" aria-label="大人を増やす">＋</button>
-      </div>
-      <div class="stepper">子ども
-        <button class="tappable" onclick="changeParty('children',-1)" aria-label="子どもを減らす">−</button><b id="childCount">0</b><button class="tappable" onclick="changeParty('children',1)" aria-label="子どもを増やす">＋</button>
-      </div>
-    </div>
-    <p class="budget-hint" id="householdNote"></p>
-  </section>
-
   <section class="panel">
     <div class="section-title">お店を登録</div>
     <div class="form-row">
@@ -288,7 +292,7 @@
         <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="1人あたりの予算（円）※任意">
         <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
       </div>
-      <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝得 ／ 2,000円以上＝高 ／ その間＝並</p>
+      <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝安め ／ 2,000円以上＝高め ／ その間＝普通</p>
     </div>
   </section>
 
@@ -321,6 +325,36 @@
       <span id="histIcon" class="accordion-icon">▼</span>
     </button>
     <div id="histBody" class="accordion-body" style="display:none;"></div>
+  </section>
+
+  <section class="panel" style="padding:0;" id="settingsPanel">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('settingsBody','settingsIcon')">
+      <span>⚙️ 設定（家族の人数・今月の予算）</span>
+      <span id="settingsIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="settingsBody" class="accordion-body settings-body" style="display:none;">
+      <div class="settings-block">
+        <h3>👨‍👩‍👧 家族の人数</h3>
+        <div class="household-row">
+          <div class="stepper">大人
+            <button class="tappable" onclick="changeParty('adults',-1)" aria-label="大人を減らす">−</button><b id="adultCount">1</b><button class="tappable" onclick="changeParty('adults',1)" aria-label="大人を増やす">＋</button>
+          </div>
+          <div class="stepper">子ども
+            <button class="tappable" onclick="changeParty('children',-1)" aria-label="子どもを減らす">−</button><b id="childCount">0</b><button class="tappable" onclick="changeParty('children',1)" aria-label="子どもを増やす">＋</button>
+          </div>
+        </div>
+        <p class="budget-hint" id="householdNote"></p>
+      </div>
+      <div class="settings-block">
+        <h3>🎯 今月の外食予算（家族の合計）</h3>
+        <div class="settings-goal">
+          <input id="goalInput" type="text" inputmode="numeric" class="numeric-input" placeholder="例：30000（円）">
+          <button class="account-btn tappable" onclick="saveGoal()">保存</button>
+          <button class="account-btn tappable" id="goalClearBtn" onclick="clearGoal()">解除</button>
+        </div>
+        <p class="budget-hint">予算を決めておくと、使いすぎそうなときは高めの店を出にくくします。</p>
+      </div>
+    </div>
   </section>
 
   <section class="panel" id="accountPanel" style="display:none;">
@@ -358,7 +392,7 @@
 <script>
   const STORAGE_KEY = 'meshi-gacha-data';
   const DEFAULT_GENRES = ['焼肉','ラーメン','うどん','牛丼','寿司','イタリアン','洋食','中華','和食','カフェ','カレー','焼き鳥','ハンバーガー','ファミレス','その他'];
-  const TIER_MARK = { '高め':'高', '普通':'並', '安め':'得' };
+  const TIER_MARK = { '高め':'高', '普通':'並', '安め':'安' };
   const TIER_LOW_MAX = 800;     // この金額以下は「安め」
   const TIER_HIGH_MIN = 2000;   // この金額以上は「高め」
 
@@ -588,14 +622,26 @@
     genreInput.selectedIndex = 0;
     haptic();
     renderAll();
+    showToast('「' + parsed.name + '」を登録しました');
+    maybeShowNudge();
   }
 
   function removeStore(id){
+    const idx = state.stores.findIndex(s => s.id === id);
+    if(idx < 0) return;
+    const removed = state.stores[idx];
     state.stores = state.stores.filter(s => s.id !== id);
     if(editingId === id) editingId = null;
     save();
     haptic('heavy');
     renderAll();
+    showToast('「' + removed.name + '」を削除しました', '元に戻す', () => {
+      if(state.stores.some(s => s.id === removed.id)) return;
+      state.stores.splice(Math.min(idx, state.stores.length), 0, removed);
+      save();
+      refreshGenreSelectOptions();
+      renderAll();
+    });
   }
 
   function startEdit(id){
@@ -767,9 +813,15 @@
     state.history = state.history.slice(0,100);
     save();
     haptic('heavy');
+    const visited = result;
     phase = 'idle';
     result = null;
     renderAll();
+    const total = visited.budget ? partyTotal(visited.budget) : 0;
+    const pace = budgetPace();
+    let msg = '✔ 記録しました：' + visited.name + (total ? '（¥' + total.toLocaleString() + '）' : '');
+    if(pace.status !== 'none') msg += pace.remaining >= 0 ? ' ・今月の残り ¥' + pace.remaining.toLocaleString() : ' ・今月の予算を超えました';
+    showToast(msg);
   }
 
   function dismissResult(){
@@ -999,20 +1051,81 @@
     `).join('');
   }
 
+  /* ---- トースト（短い知らせ・元に戻す） ---- */
+  let toastTimer = null;
+  function showToast(msg, actionLabel, action, ms){
+    hideToast();
+    const el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    const span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if(actionLabel && action){
+      const btn = document.createElement('button');
+      btn.textContent = actionLabel;
+      btn.onclick = () => { hideToast(); action(); };
+      el.appendChild(btn);
+    }
+    document.body.appendChild(el);
+    toastTimer = setTimeout(hideToast, ms || (action ? 7000 : 2600));
+  }
+  function hideToast(){
+    clearTimeout(toastTimer);
+    const el = document.getElementById('toast');
+    if(el) el.remove();
+  }
+
+  /* ---- データを守る案内（店が5件になったとき1回だけ） ---- */
+  const NUDGE_KEY = 'meshi-nudge-seen';
+  function maybeShowNudge(){
+    if(session || !GOOGLE_CLIENT_ID || state.stores.length < 5) return;
+    try{ if(localStorage.getItem(NUDGE_KEY)) return; localStorage.setItem(NUDGE_KEY, '1'); }catch(e){ return; }
+    const back = document.createElement('div');
+    back.className = 'sheet-backdrop';
+    back.id = 'nudge';
+    back.innerHTML = `
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nudgeTitle">
+        <h2 id="nudgeTitle">登録したお店を守りませんか？</h2>
+        <p>このアプリのデータは、いまはこの端末のブラウザだけに入っています。iPhone の Safari は、しばらく開かないと保存データを消すことがあります。</p>
+        <p>・Googleでログインすると、データがクラウドにも保存され、スマホとPCで同期できます。<br>・ホーム画面に追加すると、データが消えにくくなります（共有ボタン →「ホーム画面に追加」）。</p>
+        <div class="sheet-actions">
+          <button class="primary tappable" onclick="closeNudge(true)">ログインの場所へ移動</button>
+          <button class="secondary tappable" onclick="closeNudge(false);exportData()">バックアップを書き出す</button>
+          <button class="text tappable" onclick="closeNudge(false)">あとで</button>
+        </div>
+      </div>`;
+    back.addEventListener('click', (e) => { if(e.target === back) closeNudge(false); });
+    document.body.appendChild(back);
+  }
+  function closeNudge(goLogin){
+    const el = document.getElementById('nudge');
+    if(el) el.remove();
+    if(goLogin){
+      const panel = document.getElementById('accountPanel');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function openSettings(){
+    const body = document.getElementById('settingsBody');
+    body.style.display = 'flex';
+    document.getElementById('settingsIcon').style.transform = 'rotate(180deg)';
+    document.getElementById('settingsPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
   function renderBudgetGoal(){
     const box = document.getElementById('goalBox');
-    // 入力中に再描画で入力欄が消えないよう、フォームが開いていて入力中なら触らない
-    const active = document.activeElement;
-    if(active && active.id === 'goalInput') return;
     const goal = state.monthlyBudget;
+    // 設定欄（折りたたみの中）の入力値を、入力中でなければ現在値に合わせる
+    const gi = document.getElementById('goalInput');
+    if(gi && document.activeElement !== gi) gi.value = goal > 0 ? String(goal) : '';
+    document.getElementById('goalClearBtn').style.display = goal > 0 ? '' : 'none';
+
     if(!(goal > 0)){
-      box.innerHTML = `
-        <div class="goal-head"><span>🎯 今月の予算</span></div>
-        <div class="goal-sub">予算を決めておくと、使いすぎそうなときは高めの店を出にくくします。</div>
-        <div class="goal-form">
-          <input id="goalInput" type="text" inputmode="numeric" class="numeric-input" placeholder="例：30000">
-          <button class="account-btn tappable" onclick="saveGoal()">設定</button>
-        </div>`;
+      box.innerHTML = `<button class="goal-link tappable" onclick="openSettings()">🎯 今月の予算を決める ›</button>`;
       return;
     }
     const spent = monthSpent();
@@ -1028,17 +1141,18 @@
       over: '今月の予算を超えました。安めの店を優先して出しています。',
     };
     box.innerHTML = `
-      <div class="goal-head"><span>🎯 今月の予算 ¥${goal.toLocaleString()}</span><button class="account-btn tappable" onclick="clearGoal()">変更</button></div>
+      <div class="goal-head"><span>🎯 今月の予算 ¥${goal.toLocaleString()}</span><button class="account-btn tappable" onclick="openSettings()">変更</button></div>
       <div class="goal-bar"><span class="${pace.status==='over'?'over':pace.status==='tight'?'warn':''}" style="width:${pct}%"></span></div>
       <div class="goal-sub"><b>¥${spent.toLocaleString()}</b> 使用（${pct}%）・${remainText}<br>${notes[pace.status] || ''}</div>`;
   }
   function saveGoal(){
     const v = Number(document.getElementById('goalInput').value);
-    if(!(v > 0)) return;
+    if(!(v > 0)){ showToast('金額を入力してください'); return; }
     state.monthlyBudget = Math.round(v);
     save();
     haptic();
     renderAll();
+    showToast('今月の予算を ¥' + state.monthlyBudget.toLocaleString() + ' に設定しました');
   }
   function clearGoal(){
     state.monthlyBudget = null;
