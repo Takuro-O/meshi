@@ -298,6 +298,14 @@
   .account-btn{border:1px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);border-radius:var(--radius-s);padding:8px 14px;font-size:13px;cursor:pointer;}
   .sync-status{font-size:12px;color:var(--c-sub);margin-top:8px;}
   .sync-status.err{color:var(--c-red);}
+  .scene-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 12px;}
+  .scene-chip{padding:0 14px;min-height:40px;display:inline-flex;align-items:center;gap:6px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);}
+  .scene-chip small{font-weight:500;font-size:11px;color:var(--c-sub);}
+  .scene-chip.active{background:var(--c-indigo);border-color:var(--c-indigo);color:#fff;}
+  .scene-chip.active small{color:#fff;opacity:.85;}
+  .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+  .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
+  .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
   .legal-links{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;padding:20px 16px calc(28px + env(safe-area-inset-bottom));font-size:.8rem}
   .legal-links a{color:var(--c-sub);text-decoration:underline;padding:6px 0}
 </style>
@@ -316,6 +324,7 @@
     <div id="resultArea" class="result-area">
       <span class="status-text">行きたいお店を登録すると、おみくじで今日の一軒を決めます</span>
     </div>
+    <div id="sceneRow" class="scene-row" style="display:none;"></div>
     <button id="spinBtn" class="spin-btn tappable" onclick="spin()" disabled>おみくじを引く</button>
   </div>
 
@@ -359,6 +368,7 @@
       <select id="genreInput" class="genre-select">
         <option value="" disabled selected>ジャンルを選択</option>
       </select>
+      <div id="addAreaPick" class="area-pick" style="display:none;"></div>
       <div id="budgetChips" class="budget-chips"></div>
       <div class="form-row-inline">
         <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="1人あたりの予算（円）">
@@ -420,6 +430,16 @@
         <p class="budget-hint">予算を決めておくと、使いすぎそうなときは高めの店を出にくくします。</p>
       </div>
       <div class="settings-block">
+        <h3>📍 場面（家・職場など）</h3>
+        <p class="budget-hint" style="margin-top:0;">お店に場面を付けると、おみくじの前に「いまどこ？」で絞れます。場面を付けないお店は、どの場面でも出ます。</p>
+        <div id="areaChips" class="genre-chip-list"></div>
+        <div class="genre-add-row">
+          <input id="newAreaInput" type="text" placeholder="新しい場面を追加（例：出張先）" maxlength="8">
+          <button class="add-btn tappable" onclick="addArea()">＋</button>
+        </div>
+        <p id="areaSettingsMsg" class="genre-settings-msg" style="display:none;"></p>
+      </div>
+      <div class="settings-block">
         <h3>🍴 ジャンルの追加・削除</h3>
         <div id="genreChips" class="genre-chip-list"></div>
         <div class="genre-add-row">
@@ -443,6 +463,7 @@
         <li><b>「引き直す」が続くお店は出にくい</b><br>引き直したお店は、少しずつ出にくくなります。お店一覧でタップすると元に戻せます。</li>
         <li><b>行ったお店はしばらくお休み</b><br>同じお店・同じジャンル・高めのお店は、<span id="howCooldown"></span>回のあいだ続けて出ません。</li>
         <li><b>予算ペースにあわせる</b><br>今月の予算を決めていると、使いすぎそうなときは高めの店を出にくく、安めの店を出やすくします。</li>
+        <li><b>場面で絞れる</b><br>お店に「家」「職場」などを付けておくと、おみくじの前に場面を選べます。付けていないお店は、どの場面でも出ます。</li>
         <li><b>価格帯の目安</b><br><span id="howTiers"></span></li>
       </ul>
     </div>
@@ -479,6 +500,10 @@
 
 <script>
   const STORAGE_KEY = 'meshi-gacha-data';
+  const DEFAULT_AREAS = ['家','職場'];
+  const AREA_MAX = 8;
+  const AREA_KEY = 'meshi-area';   // いま選んでいる場面（この端末だけの設定）
+  const normAreas = (a) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))].slice(0, AREA_MAX) : DEFAULT_AREAS.slice();
   const DEFAULT_GENRES = ['焼肉','ラーメン','うどん','牛丼','寿司','イタリアン','洋食','中華','和食','カフェ','カレー','焼き鳥','ハンバーガー','ファミレス','その他'];
   const TIER_MARK = { '高め':'高', '普通':'並', '安め':'安' };
   const TIER_LOW_MAX = 800;     // この金額以下は「安め」
@@ -516,7 +541,9 @@
           lastVisitAt: null,
           genre: 'その他',
           ...s,
+          areas: Array.isArray(s.areas) ? s.areas : [],
         }));
+        data.areas = normAreas(data.areas);
         // 価格帯は予算から固定の金額基準で決める（登録順や店数で変わらない）
         data.stores = data.stores.map(s => ({
           ...s,
@@ -533,10 +560,16 @@
         return data;
       }
     }catch(e){}
-    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice(), monthlyBudget: null, household: { adults: 1, children: 0 } };
+    return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice(), areas: DEFAULT_AREAS.slice(), monthlyBudget: null, household: { adults: 1, children: 0 } };
   }
 
   let state = loadData();
+  let activeArea = null;
+  try{ activeArea = localStorage.getItem(AREA_KEY) || null; }catch(e){}
+  const storeAreas = (s) => Array.isArray(s.areas) ? s.areas : [];
+  // 場面を選んでいるとき：タグなしのお店は、どの場面でも出る
+  const inScene = (s) => !activeArea || storeAreas(s).length === 0 || storeAreas(s).includes(activeArea);
+  const newStoreAreas = () => activeArea ? [activeArea] : [];
   const excludedGenres = new Set();
   const selectedTiers = new Set();   // 空 = すべての価格帯
   let phase = 'idle'; // idle | drawing | revealed
@@ -613,7 +646,7 @@
   }
 
   function candidates(){
-    return state.stores.filter(s => !excludedGenres.has(s.genre) && (selectedTiers.size === 0 || selectedTiers.has(s.tier)) && isEligible(s));
+    return state.stores.filter(s => inScene(s) && !excludedGenres.has(s.genre) && (selectedTiers.size === 0 || selectedTiers.has(s.tier)) && isEligible(s));
   }
 
   function refreshGenreSelectOptions(){
@@ -704,12 +737,13 @@
     if(!parsed) return;
     if(!canAddStore()){ openSlotsSheet(); return; }
     const tier = classifyTier(parsed.budget);
-    state.stores.push({ id: uid(), ...parsed, tier, visits: 0, favorite: 3, lastVisitAt: null });
+    state.stores.push({ id: uid(), ...parsed, tier, visits: 0, favorite: 3, lastVisitAt: null, areas: [...addAreas] });
     save();
     nameInput.value = '';
     budgetInput.value = '';
     renderBudgetChips();
     genreInput.selectedIndex = 0;
+    addAreas = new Set(newStoreAreas());
     haptic();
     renderAll();
     showToast('「' + parsed.name + '」を登録しました');
@@ -751,7 +785,8 @@
     const parsed = parseStoreInput(nameEl.value, budgetEl.value, genreEl.value);
     if(!parsed) return;
     const tier = classifyTier(parsed.budget);
-    state.stores = state.stores.map(s => s.id === id ? { ...s, ...parsed, tier } : s);
+    const areas = [...document.querySelectorAll('#edit-areas-' + id + ' .scene-chip.active')].map(b => b.dataset.area);
+    state.stores = state.stores.map(s => s.id === id ? { ...s, ...parsed, tier, areas } : s);
     save();
     haptic();
     editingId = null;
@@ -889,7 +924,7 @@
     if(state.stores.length > 0) return;
     SAMPLE_STORES.forEach(([name, genre, budget]) => {
       if(!state.genres.includes(genre)) state.genres.push(genre);
-      state.stores.push({ id: uid(), name, budget, genre, tier: classifyTier(budget), visits: 0, favorite: 3, lastVisitAt: null });
+      state.stores.push({ id: uid(), name, budget, genre, tier: classifyTier(budget), visits: 0, favorite: 3, lastVisitAt: null, areas: [] });
     });
     save();
     haptic();
@@ -909,7 +944,7 @@
     if(state.stores.length === 0){ panel.style.display = 'none'; return; }
     panel.style.display = 'block';
     const counts = { '安め':0, '普通':0, '高め':0 };
-    state.stores.filter(s => isEligible(s) && !excludedGenres.has(s.genre)).forEach(s => { if(counts[s.tier] != null) counts[s.tier]++; });
+    state.stores.filter(s => inScene(s) && isEligible(s) && !excludedGenres.has(s.genre)).forEach(s => { if(counts[s.tier] != null) counts[s.tier]++; });
     const labels = { '安め':`安め（〜¥${TIER_LOW_MAX.toLocaleString()}）`, '普通':'普通', '高め':`高め（¥${TIER_HIGH_MIN.toLocaleString()}〜）` };
     document.getElementById('tierChips').innerHTML = ['安め','普通','高め'].map(t => `
       <button class="chip tappable${selectedTiers.has(t)?' excluded':''}" onclick="toggleTier('${t}')">
@@ -1061,9 +1096,9 @@
     }else{
       let msg;
       if(list.length > 0){
-        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? `（${excludedGenres.size}ジャンルを除外中）` : '') + (selectedTiers.size > 0 ? `（価格帯：${[...selectedTiers].join('・')}）` : '');
+        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? `（${excludedGenres.size}ジャンルを除外中）` : '') + (selectedTiers.size > 0 ? `（価格帯：${[...selectedTiers].join('・')}）` : '') + (activeArea ? `（場面：${esc(activeArea)}）` : '');
       }else if(state.stores.length > 0){
-        msg = 'いまの条件に合うお店がありません。ジャンルや価格帯の絞り込みを外してみましょう';
+        msg = 'いまの条件に合うお店がありません。場面・ジャンル・価格帯の絞り込みを外してみましょう';
       }else{
         msg = '行きたいお店を登録すると、おみくじで今日の一軒を決めます';
       }
@@ -1079,7 +1114,7 @@
 
   function eligibleGenres(){
     const counts = new Map();
-    state.stores.filter(isEligible).forEach(s => {
+    state.stores.filter(s => inScene(s) && isEligible(s)).forEach(s => {
       counts.set(s.genre, (counts.get(s.genre) || 0) + 1);
     });
     return [...counts.entries()]
@@ -1124,6 +1159,7 @@
             <input id="edit-name-${s.id}" type="text" value="${esc(s.name)}" placeholder="店名">
             <select id="edit-genre-${s.id}">${genreOptionsHtml(s.genre)}</select>
             <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="1人あたりの予算（円）">
+            ${state.areas.length ? `<div id="edit-areas-${s.id}" class="area-pick"><span class="area-pick-label">場面（付けなければ、どこでも出ます）</span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
             <div class="store-edit-actions">
               <button class="btn-save-edit tappable" onclick="saveEdit('${s.id}')">保存</button>
               <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
@@ -1162,6 +1198,7 @@
         <div class="store-row-meta">
           <span class="tier-dot ${tier}"></span>
           <span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? `/人（家族 ¥${partyTotal(s.budget).toLocaleString()}）` : '') : '予算未設定'} ・ ${s.visits}回</span>
+          ${storeAreas(s).filter(a => state.areas.includes(a)).map(a => `<span class="area-tag">${esc(a)}</span>`).join('')}
         </div>
         <div class="stars-row">
           <span class="stars-label">好み</span>
@@ -1663,7 +1700,75 @@
     el.innerHTML = `登録 ${n} / ${lim} 件` + '<button class="tappable" onclick="openSlotsSheet()">枠を追加</button>';
   }
 
+  /* ---- 場面（家・職場など） ---- */
+  let addAreas = new Set(newStoreAreas());
+  const sceneUsed = () => state.stores.some(s => storeAreas(s).length > 0);
+  function sceneCount(a){ return state.stores.filter(s => !a || storeAreas(s).length === 0 || storeAreas(s).includes(a)).length; }
+  function renderScene(){
+    if(activeArea && !state.areas.includes(activeArea)){ activeArea = null; try{ localStorage.removeItem(AREA_KEY); }catch(e){} }
+    const row = document.getElementById('sceneRow');
+    const show = state.stores.length > 0 && state.areas.length > 0 && (sceneUsed() || activeArea);
+    row.style.display = show ? '' : 'none';
+    if(!show){ row.innerHTML = ''; return; }
+    row.innerHTML = [`<button class="scene-chip tappable${activeArea ? '' : ' active'}" onclick="setScene(null)">すべて</button>`]
+      .concat(state.areas.map(a => `<button class="scene-chip tappable${activeArea === a ? ' active' : ''}" onclick="setScene('${jsArg(a)}')">${esc(a)}<small>${sceneCount(a)}</small></button>`)).join('');
+  }
+  function setScene(a){
+    activeArea = (a && a !== activeArea) ? a : null;
+    try{ if(activeArea) localStorage.setItem(AREA_KEY, activeArea); else localStorage.removeItem(AREA_KEY); }catch(e){}
+    addAreas = new Set(newStoreAreas());
+    haptic();
+    renderAll();
+  }
+  function renderAddAreaPick(){
+    const el = document.getElementById('addAreaPick');
+    if(!state.areas.length){ el.style.display = 'none'; return; }
+    addAreas = new Set([...addAreas].filter(a => state.areas.includes(a)));
+    el.style.display = '';
+    el.innerHTML = `<span class="area-pick-label">場面（付けなければ、どこでも出ます）</span>` + state.areas.map(a =>
+      `<button type="button" class="scene-chip tappable${addAreas.has(a) ? ' active' : ''}" onclick="toggleAddArea('${jsArg(a)}')">${esc(a)}</button>`).join('');
+  }
+  function toggleAddArea(a){
+    if(addAreas.has(a)) addAreas.delete(a); else addAreas.add(a);
+    haptic();
+    renderAddAreaPick();
+  }
+  function renderAreaSettings(){
+    document.getElementById('areaChips').innerHTML = state.areas.map(a =>
+      `<span class="genre-chip">${esc(a)}<button class="tappable" onclick="removeArea('${jsArg(a)}')">×</button></span>`).join('')
+      || '<span class="budget-hint" style="margin:0;">場面はまだありません</span>';
+  }
+  function addArea(){
+    const input = document.getElementById('newAreaInput');
+    const msgEl = document.getElementById('areaSettingsMsg');
+    const val = input.value.trim();
+    if(!val) return;
+    const say = (t) => { msgEl.textContent = t; msgEl.style.display = 'block'; };
+    if(state.areas.includes(val)) return say(`「${val}」はすでにあります`);
+    if(state.areas.length >= AREA_MAX) return say(`場面は${AREA_MAX}個までです`);
+    state.areas.push(val);
+    save();
+    haptic();
+    input.value = '';
+    msgEl.style.display = 'none';
+    renderAll();
+  }
+  function removeArea(a){
+    const used = state.stores.filter(s => storeAreas(s).includes(a)).length;
+    state.areas = state.areas.filter(x => x !== a);
+    state.stores = state.stores.map(s => storeAreas(s).includes(a) ? { ...s, areas: storeAreas(s).filter(x => x !== a) } : s);
+    addAreas.delete(a);
+    save();
+    haptic('heavy');
+    document.getElementById('areaSettingsMsg').style.display = 'none';
+    renderAll();
+    showToast(`場面「${a}」を削除しました` + (used ? `（${used}店のタグも外れました）` : ''));
+  }
+
   function renderAll(){
+    renderScene();
+    renderAddAreaPick();
+    renderAreaSettings();
     renderSlotInfo();
     if(!addPanelInit){ addPanelInit = true; if(state.stores.length > 0) closeAcc('addBody','addIcon'); }
     renderFilterPanel();
@@ -1775,7 +1880,7 @@
     if(!p || state.stores.some(s => s.name === p.name)) return;
     if(!canAddStore()){ closeNearby(); openSlotsSheet(); return; }
     if(!state.genres.includes(p.genre)) state.genres.push(p.genre);
-    state.stores.push({ id: uid(), name: p.name, addr: p.address || '', placeId: p.id || '', budget: null, genre: p.genre, tier: classifyTier(null), visits: 0, favorite: 3, lastVisitAt: null });
+    state.stores.push({ id: uid(), name: p.name, addr: p.address || '', placeId: p.id || '', budget: null, genre: p.genre, tier: classifyTier(null), visits: 0, favorite: 3, lastVisitAt: null, areas: newStoreAreas() });
     save();
     haptic();
     refreshGenreSelectOptions();
@@ -1840,6 +1945,7 @@
       stores: [...byId.values()],
       history,
       genres: genres.length ? genres : DEFAULT_GENRES.slice(),
+      areas: normAreas([...(Array.isArray(a.areas) ? a.areas : DEFAULT_AREAS), ...(Array.isArray(b.areas) ? b.areas : [])]),
       visitCounter: Math.max(a.visitCounter||0, b.visitCounter||0),
       genreCooldowns: maxMap(a.genreCooldowns, b.genreCooldowns),
       tierCooldowns: maxMap(a.tierCooldowns, b.tierCooldowns),
@@ -1849,6 +1955,7 @@
   }
 
   function adoptState(next){
+    next.areas = normAreas(next.areas);
     state = next;
     saveLocal();
     refreshGenreSelectOptions();
