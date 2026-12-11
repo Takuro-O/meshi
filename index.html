@@ -556,7 +556,7 @@
   const AREA_KEY = 'meshi-area';   // いま選んでいる場面（この端末だけの設定）
   const normAreas = (a) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))].slice(0, AREA_MAX) : DEFAULT_AREAS.slice();
   const DEFAULT_GENRES = ['焼肉','ラーメン','うどん','牛丼','寿司','イタリアン','洋食','中華','和食','カフェ','カレー','焼き鳥','ハンバーガー','ファミレス','その他'];
-  const TIER_MARK = { '高め':'褒', '普通':'並', '安め':'手' };
+  const TIER_MARK = { '高め':'祝', '普通':'並', '安め':'軽' };
   // 保存データのキーは「安め/普通/高め」のまま。画面に出す言い方だけ変える
   const TIER_LABEL = { '安め':'お手軽', '普通':'普通', '高め':'ご褒美' };
   const TIER_LOW_MAX = 800;     // この金額以下は「安め」
