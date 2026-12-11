@@ -1631,6 +1631,15 @@
   /* ---- Pro・登録枠の共通設定（起動時の描画より前に必要なので、ここに置く） ---- */
   // 有料機能がそろうまで、購入ボタンと上限は出さない。テストするときだけ localStorage.setItem('meshi-pro-ui','1') で有効化。
   const PRO_UI_ENABLED = false;
+  // テスト用: アドレスの末尾に ?pro-ui=1 を付けて開くと有効、?pro-ui=0 で無効（公開前に削除する）
+  try{
+    const q = new URLSearchParams(location.search).get('pro-ui');
+    if(q === '1' || q === '0'){
+      if(q === '1') localStorage.setItem('meshi-pro-ui','1'); else localStorage.removeItem('meshi-pro-ui');
+      const u = new URL(location.href); u.searchParams.delete('pro-ui');
+      history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    }
+  }catch(e){}
   const proUiOn = () => { if(PRO_UI_ENABLED) return true; try{ return localStorage.getItem('meshi-pro-ui') === '1'; }catch(e){ return false; } };
   let billing = null;   // { enabled, slotsEnabled, extraSlots, pro, status, cancelAtPeriodEnd, periodEnd }
   const FREE_STORES = 30;
