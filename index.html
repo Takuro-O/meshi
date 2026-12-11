@@ -420,7 +420,7 @@
     <div id="accountBody" class="accordion-body" style="display:none;">
     <div id="accountLoggedOut">
       <div id="googleBtn"></div>
-      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。</p>
+      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。</p>
     </div>
     <div id="accountLoggedIn" style="display:none;">
       <div class="account-row">
@@ -1424,7 +1424,7 @@
 
   async function openNearby(){
     if(!session){
-      showToast('ログインすると使えます');
+      showToast('近くのお店を探すには、ログインが必要です');
       const body = document.getElementById('accountBody');
       if(body && body.style.display === 'none') toggleAcc('accountBody','accountIcon');
       renderGoogleButton();
@@ -1466,7 +1466,7 @@
         <button class="nearby-add tappable" id="nearbyAdd${i}" onclick="addNearby(${i})" ${registered.has(p.name) ? 'disabled' : ''}>${registered.has(p.name) ? '登録済み' : '登録'}</button>
       </div>`).join('');
     openNearbySheet(`
-      <h2>近くのお店（徒歩圏）</h2>
+      <h2>近くのお店（約1km以内）</h2>
       <p>評価が高く、口コミの多いお店だけを出しています。気に入った店を「登録」してください。</p>
       ${places.length ? `<div class="nearby-list">${items}</div>` : '<p>条件に合うお店が見つかりませんでした。場所を変えてお試しください。</p>'}
       <p>今月の残り：${Number(remaining)}回</p>
@@ -1662,15 +1662,15 @@
     back.id = 'slotsSheet';
     let inner;
     if(!session){
-      inner = `<h2>登録は ${slotLimit()} 件までです</h2>
+      inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
         <p>無料で登録できるのは ${FREE_STORES} 件までです。ログインすると、枠を追加できます（10件ごとに100円・買い切り）。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="closeSlotsSheet();openAccountPanel()">ログインする</button>
           <button class="text tappable" onclick="closeSlotsSheet()">閉じる</button>
         </div>`;
     }else if(billing && billing.slotsEnabled){
-      inner = `<h2>登録は ${slotLimit()} 件までです</h2>
-        <p>枠を追加できます。買い切りで、期限はありません。料金は税込です。</p>
+      inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
+        <p>枠を追加できます。買い切りで、期限はありません。表示の金額のみで、追加料金はありません。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="buySlots(1,this)">+10件　100円</button>
           <button class="secondary tappable" onclick="buySlots(3,this)">+30件　300円</button>
@@ -1678,7 +1678,7 @@
           <button class="text tappable" onclick="closeSlotsSheet()">閉じる</button>
         </div>`;
     }else{
-      inner = `<h2>登録は ${slotLimit()} 件までです</h2>
+      inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
         <p>枠の追加は、いま準備中です。もうしばらくお待ちください。</p>
         <div class="sheet-actions"><button class="text tappable" onclick="closeSlotsSheet()">閉じる</button></div>`;
     }
@@ -1736,7 +1736,7 @@
         <button class="account-btn tappable" id="proPortalBtn" onclick="openPortal()">支払い・解約の管理</button>`;
     }else{
       box.innerHTML = `<h3>✨ Pro にする</h3>
-        <p>外食レポート（過去の月のふり返り・画像で保存）が使えて、お店の登録枠も +10件 増えます。いつでも解約できます。料金は税込です。</p>
+        <p>外食レポート（過去の月のふり返り・画像で保存）が使えて、お店の登録枠も +10件 増えます。いつでも解約できます。表示の金額のみで、追加料金はありません。</p>
         <div class="pro-plans">
           <button class="tappable" onclick="startCheckout('monthly', this)">月額 200円<small>毎月</small></button>
           <button class="tappable" onclick="startCheckout('yearly', this)">年額 1,980円<small>約17%おトク</small></button>
