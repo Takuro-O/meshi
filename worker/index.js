@@ -5,7 +5,7 @@
 // POST /billing/checkout (Bearer) { plan:'monthly'|'yearly' } -> { url }
 // POST /billing/portal   (Bearer)                       -> { url }
 // GET  /billing/status   (Bearer)                       -> { enabled, slotsEnabled, extraSlots, pro, status, cancelAtPeriodEnd, periodEnd }
-// POST /billing/slots-checkout (Bearer) { units:1..10 } -> { url }   （登録枠 +10件×units の買い切り）
+// POST /billing/slots-checkout (Bearer) { units:1|3|5 } -> { url }   （登録枠 +10件×units の買い切り）
 // POST /stripe/webhook   (Stripe signature)
 // POST /nearby       (Bearer) { lat, lng }     -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
 
@@ -194,15 +194,16 @@ async function getSubscriptionRow(env, sub) {
 
 // ---- 登録枠の買い切り（10件=100円、数量はアプリ側で決めて固定） ----
 const SLOT_PACK_SIZE = 10;
-const SLOT_PACK_YEN = 100;
-const SLOT_MAX_UNITS = 10;   // 1回の購入で最大10パック=100件
+// 購入できる組み合わせ：パック数(10件単位) → 税込の円。50件だけ割引。サーバー側で固定し、金額の改ざんを防ぐ
+const SLOT_PACKS = { 1: 100, 3: 300, 5: 400 };
+const slotYen = (units) => (Number.isInteger(units) ? SLOT_PACKS[units] : undefined);
 async function applySlotPurchase(env, session) {
   const md = session.metadata || {};
   if (md.kind !== 'slots' || session.payment_status !== 'paid') return;
   const sub = session.client_reference_id || md.sub;
   const units = Number(md.units);
-  if (!sub || !Number.isInteger(units) || units < 1 || units > SLOT_MAX_UNITS) return;
-  if (session.amount_total !== units * SLOT_PACK_YEN || session.currency !== 'jpy') return;   // 金額が合わないものは加算しない
+  if (!sub || slotYen(units) === undefined) return;
+  if (session.amount_total !== slotYen(units) || session.currency !== 'jpy') return;   // 金額が合わないものは加算しない
   const user = await env.DB.prepare('SELECT sub FROM users WHERE sub = ?').bind(sub).first();
   if (!user) return;
   // session.id が主キー＝同じ通知が何度届いても1回しか加算されない
@@ -327,19 +328,21 @@ export default {
         const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
         const enabled = !!(env.STRIPE_SECRET_KEY && env.PRICE_MONTHLY && env.PRICE_YEARLY);
-        const slotsEnabled = !!(env.STRIPE_SECRET_KEY && env.PRICE_SLOTS);
+        const slotsEnabled = !!env.STRIPE_SECRET_KEY;
         const row = await getSubscriptionRow(env, sub);
 
         if (url.pathname === '/billing/slots-checkout' && request.method === 'POST') {
           if (!slotsEnabled) return json({ error: 'not_configured' }, 503, cors);
           const { units } = await readJson(request);
-          if (!Number.isInteger(units) || units < 1 || units > SLOT_MAX_UNITS) return json({ error: 'bad_request' }, 400, cors);
+          if (slotYen(units) === undefined) return json({ error: 'bad_request' }, 400, cors);
           const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
           const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
           const params = {
             mode: 'payment',
-            'line_items[0][price]': env.PRICE_SLOTS,
-            'line_items[0][quantity]': String(units),
+            'line_items[0][price_data][currency]': 'jpy',
+            'line_items[0][price_data][unit_amount]': String(slotYen(units)),
+            'line_items[0][price_data][product_data][name]': '今日のメシくじ 登録枠 +' + units * SLOT_PACK_SIZE + '件',
+            'line_items[0][quantity]': '1',
             client_reference_id: sub,
             'metadata[kind]': 'slots',
             'metadata[sub]': sub,
