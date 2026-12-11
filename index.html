@@ -306,6 +306,8 @@
   .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
   .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
+  .backup-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .backup-row .account-btn{flex:1;min-height:44px;}
   .tab-page{display:none;flex-direction:column;gap:20px;}
   .tab-page.active{display:flex;}
   .tab-title{font-size:22px;font-weight:900;color:var(--c-ink);padding:4px 2px 0;}
@@ -424,13 +426,13 @@
   <h2 class="tab-title mg-display">⚙️ 設定</h2>
   <section class="panel" id="accountPanel" style="padding:0;display:none;">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('accountBody','accountIcon');renderGoogleButton()">
-      <span id="accountTitle">☁️ ログインして他の端末とデータを共有</span>
+      <span id="accountTitle">☁️ ログインして、データをバックアップ</span>
       <span id="accountIcon" class="accordion-icon">▼</span>
     </button>
     <div id="accountBody" class="accordion-body" style="display:none;">
     <div id="accountLoggedOut">
       <div id="googleBtn"></div>
-      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。詳しくは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
+      <p class="account-note">ログインすると、お店や記録がクラウドにも保存されます。機種変更やブラウザのデータが消えたときも安心で、スマホとPCで同じデータも使えます。ログインしなくても、これまで通りこの端末だけで使えます（その場合は、下の「データのバックアップ」をおすすめします）。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。詳しくは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
     </div>
     <div id="accountLoggedIn" style="display:none;">
       <div class="account-row">
@@ -493,6 +495,16 @@
         <p id="genreSettingsMsg" class="genre-settings-msg" style="display:none;"></p>
       </div>
     </div>
+  </section>
+
+  <section class="panel" id="backupPanel">
+    <div class="section-title">💾 データのバックアップ</div>
+    <p class="budget-hint" style="margin:6px 0 12px;">お店・記録・設定を、ファイルに保存できます。機種変更のときは、新しい端末で「読み込む」を押してください。読み込むと、いまのデータと統合されます。</p>
+    <div class="backup-row">
+      <button class="account-btn tappable" onclick="exportData()">📤 書き出す</button>
+      <button class="account-btn tappable" onclick="document.getElementById('importFile').click()">📥 読み込む</button>
+    </div>
+    <input id="importFile" type="file" accept="application/json,.json" style="display:none;" onchange="importData(this)">
   </section>
 
   <section class="panel" style="padding:0;" id="howPanel">
@@ -559,34 +571,35 @@
     return state.genres.map(g => `<option value="${esc(g)}"${g===selected?' selected':''}>${esc(g)}</option>`).join('');
   }
 
+  function normalizeData(data){
+    data.stores = (data.stores || []).map(s => ({
+      favorite: 3,
+      lastVisitAt: null,
+      genre: 'その他',
+      ...s,
+      areas: Array.isArray(s.areas) ? s.areas : [],
+    }));
+    data.areas = normAreas(data.areas);
+    // 価格帯は予算から固定の金額基準で決める（登録順や店数で変わらない）
+    data.stores = data.stores.map(s => ({
+      ...s,
+      budget: (s.budget > 0) ? s.budget : null,
+      tier: classifyTier(s.budget),
+    }));
+    data.visitCounter = data.visitCounter || 0;
+    data.genreCooldowns = data.genreCooldowns || {};
+    data.tierCooldowns = data.tierCooldowns || {};
+    data.monthlyBudget = data.monthlyBudget > 0 ? data.monthlyBudget : null;
+    data.household = normalizeHousehold(data.household);
+    data.genres = (data.genres && data.genres.length) ? data.genres : DEFAULT_GENRES.slice();
+    data.history = data.history || [];
+    return data;
+  }
+
   function loadData(){
     try{
       const raw = localStorage.getItem(STORAGE_KEY);
-      if(raw){
-        const data = JSON.parse(raw);
-        data.stores = (data.stores || []).map(s => ({
-          favorite: 3,
-          lastVisitAt: null,
-          genre: 'その他',
-          ...s,
-          areas: Array.isArray(s.areas) ? s.areas : [],
-        }));
-        data.areas = normAreas(data.areas);
-        // 価格帯は予算から固定の金額基準で決める（登録順や店数で変わらない）
-        data.stores = data.stores.map(s => ({
-          ...s,
-          budget: (s.budget > 0) ? s.budget : null,
-          tier: classifyTier(s.budget),
-        }));
-        data.visitCounter = data.visitCounter || 0;
-        data.genreCooldowns = data.genreCooldowns || {};
-        data.tierCooldowns = data.tierCooldowns || {};
-        data.monthlyBudget = data.monthlyBudget > 0 ? data.monthlyBudget : null;
-        data.household = normalizeHousehold(data.household);
-        data.genres = (data.genres && data.genres.length) ? data.genres : DEFAULT_GENRES.slice();
-        data.history = data.history || [];
-        return data;
-      }
+      if(raw) return normalizeData(JSON.parse(raw));
     }catch(e){}
     return { stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: DEFAULT_GENRES.slice(), areas: DEFAULT_AREAS.slice(), monthlyBudget: null, household: { adults: 1, children: 0 } };
   }
@@ -1417,6 +1430,82 @@
 
   // おみくじ結果の画像（1080×1350）。住所や現在地は入れない
   const SHARE_URL = 'https://takuro-o.github.io/meshi/';
+  /* ---- データのバックアップ（ファイルに書き出す／読み込む） ---- */
+  const BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+  async function exportData(){
+    const payload = { app: 'meshi', version: 1, exportedAt: new Date().toISOString(), data: state };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const d = new Date();
+    const fname = `meshi-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+    const file = new File([blob], fname, { type: 'application/json' });
+    try{
+      if(navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], title: '今日のメシくじ バックアップ' });
+        return;
+      }
+    }catch(e){ if(e && e.name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('バックアップを保存しました');
+  }
+  // 読み込んだファイルは信用せず、形と中身を確かめて、使える部分だけ取り込む
+  function sanitizeImport(d){
+    const str = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
+    const num = (v) => (Number.isFinite(v) ? v : 0);
+    const seen = new Set();
+    const stores = (Array.isArray(d.stores) ? d.stores : []).slice(0, 1000).filter(s => s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim()).map(s => {
+      let id = str(String(s.id == null ? '' : s.id), 40) || uid();
+      while(seen.has(id)) id = uid();
+      seen.add(id);
+      return {
+        id, name: str(s.name, 100), genre: str(s.genre, 20) || 'その他',
+        budget: s.budget > 0 && Number.isFinite(s.budget) ? Math.round(s.budget) : null,
+        visits: Math.max(0, Math.round(num(s.visits))), favorite: Math.min(5, Math.max(1, Math.round(num(s.favorite)) || 3)),
+        lastVisitAt: Number.isFinite(s.lastVisitAt) ? s.lastVisitAt : null, skips: Math.max(0, Math.round(num(s.skips))),
+        addr: str(s.addr, 200), placeId: str(s.placeId, 200),
+        areas: Array.isArray(s.areas) ? s.areas.filter(a => typeof a === 'string').map(a => a.slice(0, 8)).slice(0, AREA_MAX) : [],
+      };
+    });
+    const hseen = new Set();
+    const history = (Array.isArray(d.history) ? d.history : []).slice(0, HISTORY_MAX).filter(h => h && typeof h === 'object' && typeof h.name === 'string' && typeof h.date === 'string' && !Number.isNaN(new Date(h.date).getTime())).map(h => {
+      let id = str(String(h.id == null ? '' : h.id), 40) || uid();
+      while(hseen.has(id)) id = uid();
+      hseen.add(id);
+      const out = { id, storeId: str(String(h.storeId == null ? '' : h.storeId), 40), name: str(h.name, 100), genre: str(h.genre, 20), date: h.date, tier: str(h.tier, 4), budget: Math.max(0, num(h.budget)) };
+      if(Number.isFinite(h.total)) out.total = Math.max(0, Math.round(h.total));
+      if(h.actual) out.actual = true;
+      if(Number.isFinite(h.editedAt)) out.editedAt = h.editedAt;
+      return out;
+    });
+    const strList = (v, max) => (Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, max)))].slice(0, 60) : []);
+    return normalizeData({
+      stores, history, genres: [...new Set([...strList(d.genres, 10), ...stores.map(x => x.genre), 'その他'])], areas: Array.isArray(d.areas) ? strList(d.areas, 8) : undefined,
+      visitCounter: Math.max(0, Math.round(num(d.visitCounter))), genreCooldowns: {}, tierCooldowns: {},
+      monthlyBudget: d.monthlyBudget, household: d.household,
+    });
+  }
+  async function importData(input){
+    const f = input.files && input.files[0];
+    input.value = '';
+    if(!f) return;
+    if(f.size > BACKUP_MAX_BYTES){ showToast('ファイルが大きすぎます'); return; }
+    let obj;
+    try{ obj = JSON.parse(await f.text()); }catch(e){ showToast('読み込めませんでした。バックアップのファイルを選んでください'); return; }
+    if(!obj || obj.app !== 'meshi' || !obj.data || typeof obj.data !== 'object' || !Array.isArray(obj.data.stores)){
+      showToast('読み込めませんでした。バックアップのファイルを選んでください'); return;
+    }
+    const incoming = sanitizeImport(obj.data);
+    const beforeStores = state.stores.length, beforeHist = state.history.length;
+    state = mergeStates(state, incoming);
+    state.areas = normAreas(state.areas);
+    save();
+    refreshGenreSelectOptions();
+    renderAll();
+    showToast(`読み込みました（お店 +${Math.max(0, state.stores.length - beforeStores)}件、記録 +${Math.max(0, state.history.length - beforeHist)}件）`);
+  }
+
   async function shareResult(btn){
     if(!result) return;
     if(btn) btn.disabled = true;
@@ -1603,7 +1692,7 @@
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nudgeTitle">
         <h2 id="nudgeTitle">登録したお店を守りませんか？</h2>
         <p>このアプリのデータは、いまはこの端末のブラウザだけに入っています。iPhone の Safari は、しばらく開かないと保存データを消すことがあります。</p>
-        <p>・Googleでログインすると、データがクラウドにも保存され、スマホとPCで同期できます。<br>・ホーム画面に追加すると、データが消えにくくなります（共有ボタン →「ホーム画面に追加」）。</p>
+        <p>・Googleでログインすると、データがクラウドにも保存されます。機種変更やデータが消えたときも元に戻せて、スマホとPCでも同じデータが使えます。<br>・ログインしたくない場合は、設定の「データのバックアップ」でファイルに書き出せます。<br>・ホーム画面に追加すると、データが消えにくくなります（共有ボタン →「ホーム画面に追加」）。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="closeNudge(true)">ログインの場所へ移動</button>
           <button class="text tappable" onclick="closeNudge(false)">あとで</button>
@@ -2024,7 +2113,7 @@
       document.getElementById('accountName').textContent = session.user.name || 'ログイン中';
       document.getElementById('accountEmail').textContent = session.user.email || '';
     }
-    document.getElementById('accountTitle').textContent = session ? '☁️ ログイン中' + (session.user.email ? '：' + session.user.email : '') : '☁️ ログインして他の端末とデータを共有';
+    document.getElementById('accountTitle').textContent = session ? '☁️ ログイン中' + (session.user.email ? '：' + session.user.email : '') : '☁️ ログインして、データをバックアップ';
     if(session) loadBilling(); else renderPro();
   }
 
