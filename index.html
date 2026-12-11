@@ -258,6 +258,14 @@
   .account-info{font-size:13px;color:var(--c-sub);word-break:break-all;}
   .account-info b{color:var(--c-ink);font-weight:700;}
   .account-note{font-size:12px;color:var(--c-sub);margin:8px 0 0;line-height:1.6;}
+  .pro-box{margin-top:14px;padding:14px;border:1px solid var(--c-line);border-radius:14px;background:var(--c-paper);display:flex;flex-direction:column;gap:8px;}
+  .pro-box h3{margin:0;font-size:14px;color:var(--c-ink);}
+  .pro-box p{margin:0;font-size:12px;line-height:1.7;color:var(--c-sub);}
+  .pro-box .pro-warn{color:var(--c-red);font-weight:700;}
+  .pro-plans{display:flex;gap:8px;}
+  .pro-plans button{flex:1;padding:12px 8px;border-radius:12px;border:1px solid var(--c-red);background:var(--c-surface);color:var(--c-red);font-weight:700;font-size:13px;line-height:1.4;}
+  .pro-plans button small{display:block;font-weight:400;font-size:11px;color:var(--c-sub);}
+  .pro-plans button[disabled]{opacity:.5;}
   .account-btn{border:1px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);border-radius:var(--radius-s);padding:8px 14px;font-size:13px;cursor:pointer;}
   .sync-status{font-size:12px;color:var(--c-sub);margin-top:8px;}
   .sync-status.err{color:var(--c-red);}
@@ -420,6 +428,7 @@
         </span>
       </div>
       <div id="syncStatus" class="sync-status"></div>
+      <div id="proBox" class="pro-box" style="display:none;"></div>
     </div>
     </div>
   </section>
@@ -1538,6 +1547,7 @@
       document.getElementById('accountEmail').textContent = session.user.email || '';
     }
     document.getElementById('accountTitle').textContent = session ? '☁️ ログイン中' + (session.user.email ? '：' + session.user.email : '') : '☁️ ログインして他の端末とデータを共有';
+    if(session) loadBilling(); else renderPro();
   }
 
   function scheduleSync(){
@@ -1604,8 +1614,98 @@
     }
   }
 
+
+  /* ================= Pro（月額課金） ================= */
+  // 有料機能がそろうまで、購入ボタンは出さない。テストするときだけ localStorage.setItem('meshi-pro-ui','1') で表示。
+  const PRO_UI_ENABLED = false;
+  const proUiOn = () => { if(PRO_UI_ENABLED) return true; try{ return localStorage.getItem('meshi-pro-ui') === '1'; }catch(e){ return false; } };
+  let billing = null;   // { enabled, pro, status, cancelAtPeriodEnd, periodEnd }
+  const isPro = () => !!(billing && billing.pro);
+
+  async function loadBilling(){
+    if(!session || !proUiOn()){ billing = null; renderPro(); return; }
+    try{
+      const r = await api('/billing/status', { method: 'GET' });
+      if(r.status === 401){ logout(true); return; }
+      billing = r.status === 200 ? r.body : null;
+    }catch(e){ billing = null; }
+    renderPro();
+  }
+  const fmtDate = (sec) => new Date(sec * 1000).toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric' });
+
+  function renderPro(){
+    const box = document.getElementById('proBox');
+    if(!box) return;
+    if(!session || !proUiOn() || !billing || !billing.enabled){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.style.display = '';
+    if(billing.pro){
+      const endLine = billing.cancelAtPeriodEnd
+        ? (billing.periodEnd ? `${fmtDate(billing.periodEnd)} で終了します（解約済み）。それまでは使えます。` : '解約済みです。期間の終わりまで使えます。')
+        : (billing.periodEnd ? `次回の更新日：${fmtDate(billing.periodEnd)}` : '');
+      box.innerHTML = `<h3>✨ Pro をご利用中</h3>
+        ${billing.status === 'past_due' ? '<p class="pro-warn">お支払いを確認できていません。支払い方法を更新してください。</p>' : ''}
+        ${endLine ? `<p>${esc(endLine)}</p>` : ''}
+        <button class="account-btn tappable" id="proPortalBtn" onclick="openPortal()">支払い・解約の管理</button>`;
+    }else{
+      box.innerHTML = `<h3>✨ Pro にする</h3>
+        <p>外食レポート（過去の月のふり返り・画像で保存）が使えます。いつでも解約できます。料金は税込です。</p>
+        <div class="pro-plans">
+          <button class="tappable" onclick="startCheckout('monthly', this)">月額 200円<small>毎月</small></button>
+          <button class="tappable" onclick="startCheckout('yearly', this)">年額 1,980円<small>約17%おトク</small></button>
+        </div>`;
+    }
+  }
+
+  async function startCheckout(plan, btn){
+    if(btn) btn.disabled = true;
+    try{
+      const r = await api('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) });
+      if(r.status === 200 && r.body && r.body.url){ location.href = r.body.url; return; }
+      if(r.status === 409){ showToast('すでに Pro です'); await loadBilling(); return; }
+      if(r.status === 401){ logout(true); return; }
+      showToast(r.status === 503 ? '準備中です。もうしばらくお待ちください' : '決済画面を開けませんでした。もう一度お試しください');
+    }catch(e){
+      showToast('通信できませんでした。電波の良い場所でお試しください');
+    }
+    if(btn) btn.disabled = false;
+  }
+
+  async function openPortal(){
+    const btn = document.getElementById('proPortalBtn');
+    if(btn) btn.disabled = true;
+    try{
+      const r = await api('/billing/portal', { method: 'POST', body: '{}' });
+      if(r.status === 200 && r.body && r.body.url){ location.href = r.body.url; return; }
+      showToast('管理画面を開けませんでした。もう一度お試しください');
+    }catch(e){
+      showToast('通信できませんでした。電波の良い場所でお試しください');
+    }
+    if(btn) btn.disabled = false;
+  }
+
+  // 決済画面から戻ってきたとき。Stripeからの通知が届くまで数秒かかることがあるので、少し待って確認する。
+  async function handleBillingReturn(){
+    let flag = null;
+    try{
+      const u = new URL(location.href);
+      flag = u.searchParams.get('billing');
+      if(flag){ u.searchParams.delete('billing'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
+    }catch(e){}
+    if(!flag) return;
+    if(flag === 'cancel'){ showToast('決済をキャンセルしました'); return; }
+    if(flag !== 'success' || !session) return;
+    showToast('ありがとうございます！反映しています…', null, null, 6000);
+    for(let i = 0; i < 6; i++){
+      await loadBilling();
+      if(isPro()){ showToast('Pro が有効になりました ✨'); return; }
+      await new Promise(r => setTimeout(r, 2000));
+    }
+    showToast('反映に時間がかかっています。少ししてから、もう一度開いてください');
+  }
+
   function logout(expired){
     session = null;
+    billing = null;
     try{
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(SYNC_META_KEY);
@@ -1633,8 +1733,9 @@
     sc.onload = renderGoogleButton;
     document.head.appendChild(sc);
     if(session) syncNow(true);
+    handleBillingReturn();
     document.addEventListener('visibilitychange', () => {
-      if(document.visibilityState === 'visible' && session) syncNow(true);
+      if(document.visibilityState === 'visible' && session){ syncNow(true); loadBilling(); }
     });
   }
 

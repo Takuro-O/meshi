@@ -2,6 +2,10 @@
 // POST /auth/google  { credential }            -> { token, user }
 // GET  /data         (Bearer)                  -> { data, version }
 // PUT  /data         (Bearer) { data, baseVersion } -> { version } | 409 { data, version }
+// POST /billing/checkout (Bearer) { plan:'monthly'|'yearly' } -> { url }
+// POST /billing/portal   (Bearer)                       -> { url }
+// GET  /billing/status   (Bearer)                       -> { enabled, pro, status, cancelAtPeriodEnd, periodEnd }
+// POST /stripe/webhook   (Stripe signature)
 // POST /nearby       (Bearer) { lat, lng }     -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
 
 const MAX_BODY = 1024 * 1024; // 1MB
@@ -149,6 +153,87 @@ async function searchNearby(env, lat, lng) {
     .filter((p) => p.name);
 }
 
+// ---- Stripe（定期課金） ----
+const PRO_STATUSES = ['active', 'trialing', 'past_due'];   // past_due は再決済の猶予中
+const isProStatus = (s) => PRO_STATUSES.includes(s);
+
+async function stripeFetch(env, method, path, params) {
+  const res = await fetch('https://api.stripe.com' + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: method === 'GET' ? undefined : new URLSearchParams(params || {}).toString(),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('stripe ' + res.status);
+  return body;
+}
+
+const hexToBytes = (hex) => {
+  if (!/^[0-9a-f]+$/i.test(hex) || hex.length % 2) return null;
+  return Uint8Array.from(hex.match(/../g).map((h) => parseInt(h, 16)));
+};
+// Stripe-Signature: t=...,v1=...[,v1=...]
+async function verifyStripeSignature(rawBody, header, secret, nowSec) {
+  const parts = String(header || '').split(',').map((kv) => kv.split('='));
+  const t = (parts.find((p) => p[0] === 't') || [])[1];
+  const sigs = parts.filter((p) => p[0] === 'v1').map((p) => p[1]);
+  if (!t || !sigs.length || !/^\d+$/.test(t)) return false;
+  if (Math.abs(nowSec - Number(t)) > 300) return false;   // 5分より古い/新しい通知は受けない
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  for (const sig of sigs) {
+    const bytes = hexToBytes(sig);
+    if (bytes && (await crypto.subtle.verify('HMAC', key, bytes, enc.encode(t + '.' + rawBody)))) return true;
+  }
+  return false;
+}
+
+async function getSubscriptionRow(env, sub) {
+  return env.DB.prepare('SELECT * FROM subscriptions WHERE sub = ?').bind(sub).first();
+}
+
+// イベントから「誰が・どの契約が・いまの状態」を取り出して保存する（順序が前後しても壊れない作り）
+async function applyStripeEvent(env, event) {
+  const obj = event.data && event.data.object;
+  if (!obj) return;
+  let sub, customer, subscriptionId, status, cancel = null, periodEnd = null;
+  const isCheckout = event.type === 'checkout.session.completed';
+  if (isCheckout) {
+    if (obj.mode !== 'subscription') return;
+    sub = obj.client_reference_id; customer = obj.customer; subscriptionId = obj.subscription;
+    status = obj.payment_status === 'paid' ? 'active' : 'incomplete';
+  } else if (event.type.startsWith('customer.subscription.')) {
+    sub = obj.metadata && obj.metadata.sub; customer = obj.customer; subscriptionId = obj.id; status = obj.status;
+    cancel = obj.cancel_at_period_end ? 1 : 0;
+    periodEnd = obj.current_period_end ?? (obj.items && obj.items.data && obj.items.data[0] && obj.items.data[0].current_period_end) ?? null;
+    if (!sub && customer) {
+      const r = await env.DB.prepare('SELECT sub FROM subscriptions WHERE customer_id = ?').bind(customer).first();
+      sub = r && r.sub;
+    }
+  } else return;
+  if (!sub || !subscriptionId) return;
+
+  const cur = await getSubscriptionRow(env, sub);
+  if (cur && event.created < (cur.last_event_at || 0)) return;   // 古い通知は無視
+  // 別の（古い）契約の通知で、いまの契約を上書きしない。新しく有効になった契約は引き継ぐ。
+  if (!isCheckout && cur && cur.subscription_id && cur.subscription_id !== subscriptionId && !isProStatus(status)) return;
+
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO subscriptions (sub, customer_id, subscription_id, status, cancel_at_period_end, current_period_end, last_event_at, updated_at)
+     VALUES (?, ?, ?, ?, COALESCE(?, 0), ?, ?, ?)
+     ON CONFLICT(sub) DO UPDATE SET
+       customer_id = COALESCE(excluded.customer_id, subscriptions.customer_id),
+       subscription_id = excluded.subscription_id,
+       status = excluded.status,
+       cancel_at_period_end = COALESCE(?, CASE WHEN excluded.subscription_id = subscriptions.subscription_id THEN subscriptions.cancel_at_period_end ELSE 0 END),
+       current_period_end = COALESCE(excluded.current_period_end, CASE WHEN excluded.subscription_id = subscriptions.subscription_id THEN subscriptions.current_period_end ELSE NULL END),
+       last_event_at = excluded.last_event_at,
+       updated_at = excluded.updated_at`
+  ).bind(sub, customer || null, subscriptionId, status, cancel, periodEnd, event.created || 0, now, cancel).run();
+}
+
+const priceIdFor = (env, plan) => (plan === 'monthly' ? env.PRICE_MONTHLY : plan === 'yearly' ? env.PRICE_YEARLY : null);
+
 async function readJson(request) {
   const text = await request.text();
   if (text.length > MAX_BODY) throw Object.assign(new Error('too large'), { status: 413 });
@@ -198,6 +283,70 @@ export default {
           if (res.meta.changes === 1) return json({ version: baseVersion + 1 }, 200, cors);
           const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
           return json({ error: 'conflict', data: row && row.data ? JSON.parse(row.data) : null, version: row ? row.version : 0 }, 409, cors);
+        }
+      }
+
+      if (url.pathname === '/stripe/webhook' && request.method === 'POST') {
+        if (!env.STRIPE_WEBHOOK_SECRET) return json({ error: 'not_configured' }, 503, cors);
+        const raw = await request.text();
+        if (raw.length > MAX_BODY) return json({ error: 'too_large' }, 413, cors);
+        const ok = await verifyStripeSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET, Math.floor(Date.now() / 1000));
+        if (!ok) return json({ error: 'bad_signature' }, 400, cors);
+        let event;
+        try { event = JSON.parse(raw); } catch { return json({ error: 'bad_request' }, 400, cors); }
+        await applyStripeEvent(env, event);
+        return json({ received: true }, 200, cors);
+      }
+
+      if (url.pathname.startsWith('/billing/')) {
+        const auth = request.headers.get('Authorization') || '';
+        const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
+        if (!sub) return json({ error: 'unauthorized' }, 401, cors);
+        const enabled = !!(env.STRIPE_SECRET_KEY && env.PRICE_MONTHLY && env.PRICE_YEARLY);
+        const row = await getSubscriptionRow(env, sub);
+
+        if (url.pathname === '/billing/status' && request.method === 'GET') {
+          return json({
+            enabled,
+            pro: !!(row && isProStatus(row.status)),
+            status: row ? row.status : null,
+            cancelAtPeriodEnd: !!(row && row.cancel_at_period_end),
+            periodEnd: row && row.current_period_end ? row.current_period_end : null,
+          }, 200, cors);
+        }
+        if (!enabled) return json({ error: 'not_configured' }, 503, cors);
+        const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
+
+        if (url.pathname === '/billing/checkout' && request.method === 'POST') {
+          const { plan } = await readJson(request);
+          const price = priceIdFor(env, plan);
+          if (!price) return json({ error: 'bad_request' }, 400, cors);
+          if (row && isProStatus(row.status)) return json({ error: 'already_pro' }, 409, cors);
+          const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
+          const params = {
+            mode: 'subscription',
+            'line_items[0][price]': price,
+            'line_items[0][quantity]': '1',
+            client_reference_id: sub,
+            'subscription_data[metadata][sub]': sub,
+            success_url: appUrl + '?billing=success',
+            cancel_url: appUrl + '?billing=cancel',
+            locale: 'ja',
+          };
+          if (row && row.customer_id) params.customer = row.customer_id;
+          else if (user && user.email) params.customer_email = user.email;
+          try {
+            const session = await stripeFetch(env, 'POST', '/v1/checkout/sessions', params);
+            return json({ url: session.url }, 200, cors);
+          } catch { return json({ error: 'upstream' }, 502, cors); }
+        }
+
+        if (url.pathname === '/billing/portal' && request.method === 'POST') {
+          if (!row || !row.customer_id) return json({ error: 'no_customer' }, 404, cors);
+          try {
+            const session = await stripeFetch(env, 'POST', '/v1/billing_portal/sessions', { customer: row.customer_id, return_url: appUrl });
+            return json({ url: session.url }, 200, cors);
+          } catch { return json({ error: 'upstream' }, 502, cors); }
         }
       }
 
