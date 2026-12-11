@@ -142,6 +142,33 @@
   .btn-skip-link{padding:8px 10px;font-size:13px;color:var(--c-sub);background:transparent;text-decoration:underline;}
   .slot-info{margin:0;font-size:12px;color:var(--c-sub);text-align:center;}
   .slot-info button{color:var(--c-red);font-weight:700;font-size:12px;text-decoration:underline;margin-left:6px;padding:14px 6px;margin-top:-14px;margin-bottom:-14px;}
+  .report-sheet{max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;}
+  .report-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .report-close{min-width:44px;min-height:44px;font-size:22px;color:var(--c-sub);margin-right:-10px;}
+  .report-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .report-nav button{min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--c-line);background:var(--c-surface);color:var(--c-indigo);font-size:16px;}
+  .report-nav button:disabled{opacity:.3;}
+  .report-nav b{font-size:16px;color:var(--c-ink);}
+  .report-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+  .report-stat{background:var(--c-paper);border:1px solid var(--c-line);border-radius:14px;padding:12px 6px;text-align:center;display:flex;flex-direction:column;gap:2px;min-width:0;}
+  .report-stat .num{font-size:17px;font-weight:700;color:var(--c-ink);white-space:nowrap;}
+  .report-stat .lbl{font-size:11px;color:var(--c-sub);}
+  .report-stat.main{grid-column:1 / -1;padding:16px 8px;}
+  .report-stat.main .num{font-size:28px;color:var(--c-red);}
+  .report-diff{font-size:13px;color:var(--c-ink);text-align:center;}
+  .report-sec{display:flex;flex-direction:column;gap:8px;}
+  .report-sec h3{font-size:14px;color:var(--c-ink);margin:4px 0 0;}
+  .rbar{display:flex;flex-direction:column;gap:3px;}
+  .rbar-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--c-ink);}
+  .rbar-top span:last-child{color:var(--c-sub);white-space:nowrap;}
+  .rbar-track{height:10px;border-radius:999px;background:var(--c-line);overflow:hidden;}
+  .rbar-track > span{display:block;height:100%;border-radius:999px;background:var(--c-indigo);}
+  .rtop{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:8px 0;border-bottom:1px dashed var(--c-line);}
+  .rtop span:first-child{min-width:0;overflow-wrap:anywhere;}
+  .rtop span:last-child{color:var(--c-sub);white-space:nowrap;}
+  .report-lock{background:var(--c-paper);border:1px dashed var(--c-line);border-radius:16px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;gap:8px;}
+  .report-lock b{font-size:15px;color:var(--c-ink);}
+  .report-note{font-size:12px;color:var(--c-sub);}
   .nearby-btn{padding:12px;border-radius:12px;border:1px dashed var(--c-indigo);color:var(--c-indigo);font-weight:700;font-size:14px;background:transparent;}
   .nearby-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;}
   .nearby-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-paper);}
@@ -354,6 +381,13 @@
       <span id="histIcon" class="accordion-icon">▼</span>
     </button>
     <div id="histBody" class="accordion-body" style="display:none;"></div>
+  </section>
+
+  <section class="panel" style="padding:0;" id="reportPanel">
+    <button class="accordion-btn mg-display tappable" onclick="openReport()">
+      <span>📊 外食レポート</span>
+      <span class="accordion-icon" style="transform:rotate(-90deg)">▼</span>
+    </button>
   </section>
 
   <section class="panel" style="padding:0;" id="settingsPanel">
@@ -1176,6 +1210,187 @@
     return state.history.filter(h => monthKey(new Date(h.date)) === key);
   }
 
+  /* ---- 外食レポート ---- */
+  // 今月は無料。過去の月は、購入できる状態（proUiOn）になったら Pro のみ。
+  const monthLabel = (key) => { const [y, m] = key.split('-').map(Number); return `${y}年${m + 1}月`; };
+  const prevMonthKey = (key) => { const [y, m] = key.split('-').map(Number); return m === 0 ? `${y - 1}-11` : `${y}-${m - 1}`; };
+  const canViewMonth = (key) => key === monthKey(new Date()) || !proUiOn() || isPro();
+
+  function monthReport(key){
+    const rows = state.history.filter(h => monthKey(new Date(h.date)) === key);
+    const r = { key, count: rows.length, total: 0, known: 0, unknown: 0, byGenre: {}, stores: {} };
+    for(const h of rows){
+      const amt = histAmount(h);
+      const name = h.name || '（名前なし）';
+      const st = r.stores[name] || (r.stores[name] = { name, count: 0, total: 0 });
+      st.count++;
+      if(amt > 0){
+        r.total += amt; r.known++; st.total += amt;
+        const g = h.genre || 'その他';
+        r.byGenre[g] = (r.byGenre[g] || 0) + amt;
+      }else r.unknown++;
+    }
+    r.avg = r.known ? Math.round(r.total / r.known) : 0;
+    // ジャンルは金額の多い順に5つまで。残りは「その他」にまとめる
+    const gs = Object.entries(r.byGenre).sort((a, b) => b[1] - a[1]);
+    r.genres = gs.slice(0, 5).map(([name, amt]) => ({ name, amt }));
+    const rest = gs.slice(5).reduce((a, [, v]) => a + v, 0);
+    if(rest > 0) r.genres.push({ name: 'その他', amt: rest });
+    r.topStores = Object.values(r.stores).sort((a, b) => b.count - a.count || b.total - a.total).slice(0, 3);
+    return r;
+  }
+  function reportMonths(){
+    const set = new Set(state.history.map(h => monthKey(new Date(h.date))));
+    set.add(monthKey(new Date()));
+    const ym = (k) => { const [y, m] = k.split('-').map(Number); return y * 12 + m; };
+    return [...set].sort((a, b) => ym(b) - ym(a));
+  }
+  let reportKey = null;
+
+  const yen = (n) => '¥' + Math.round(n).toLocaleString();
+  function reportDiffText(r){
+    const prev = monthReport(prevMonthKey(r.key));
+    if(!(prev.total > 0) || !(r.total > 0)) return '';
+    const d = r.total - prev.total;
+    if(d === 0) return '先月と同じ金額です';
+    const pct = Math.round(Math.abs(d) / prev.total * 100);
+    return `先月より ${yen(Math.abs(d))} ${d > 0 ? '多い' : '少ない'}（${pct}%）`;
+  }
+
+  function reportBodyHtml(r){
+    if(r.count === 0){
+      return `<p class="report-note" style="text-align:center;padding:20px 0;">この月の記録はありません。<br>お店に行ったら記録をつけると、ここに集計されます。</p>`;
+    }
+    const diff = reportDiffText(r);
+    const maxG = r.genres.length ? Math.max(...r.genres.map(g => g.amt)) : 0;
+    return `
+      <div class="report-stats">
+        <div class="report-stat main"><span class="num">${yen(r.total)}</span><span class="lbl">この月の外食 合計</span></div>
+        <div class="report-stat"><span class="num">${r.count}回</span><span class="lbl">行った回数</span></div>
+        <div class="report-stat"><span class="num">${r.avg ? yen(r.avg) : '—'}</span><span class="lbl">1回あたり</span></div>
+      </div>
+      ${diff ? `<p class="report-diff">${esc(diff)}</p>` : ''}
+      ${r.genres.length ? `<div class="report-sec"><h3>ジャンル別</h3>${r.genres.map(g => `
+        <div class="rbar"><div class="rbar-top"><span>${esc(g.name)}</span><span>${yen(g.amt)}（${Math.round(g.amt / r.total * 100)}%）</span></div>
+        <div class="rbar-track"><span style="width:${Math.max(3, Math.round(g.amt / maxG * 100))}%"></span></div></div>`).join('')}</div>` : ''}
+      <div class="report-sec"><h3>よく行ったお店</h3>${r.topStores.map((s, i) => `
+        <div class="rtop"><span>${i + 1}. ${esc(s.name)}</span><span>${s.count}回${s.total > 0 ? '・' + yen(s.total) : ''}</span></div>`).join('')}</div>
+      ${r.unknown ? `<p class="report-note">金額が入っていない記録が ${r.unknown} 回あります（合計には入れていません）。「行った記録」から、金額を直せます。</p>` : ''}`;
+  }
+
+  function closeReport(){ const el = document.getElementById('reportSheet'); if(el) el.remove(); }
+  function openReport(){
+    reportKey = monthKey(new Date());
+    renderReport();
+  }
+  function reportMove(dir){
+    const months = reportMonths();
+    const i = months.indexOf(reportKey) + dir;   // dir=+1 は古い月へ
+    if(i < 0 || i >= months.length) return;
+    reportKey = months[i];
+    renderReport();
+  }
+  function renderReport(){
+    const months = reportMonths();
+    const idx = months.indexOf(reportKey);
+    const locked = !canViewMonth(reportKey);
+    const r = monthReport(reportKey);
+    let el = document.getElementById('reportSheet');
+    const keepScroll = el ? el.firstElementChild.scrollTop : 0;
+    if(el) el.remove();
+    el = document.createElement('div');
+    el.className = 'sheet-backdrop';
+    el.id = 'reportSheet';
+    const lockHtml = `<div class="report-lock"><b>🔒 過去の月のレポートは Pro で見られます</b>
+      <p>今月のレポートは、いつでも無料で見られます。記録そのものは、ずっと無料で残ります。</p>
+      <div class="sheet-actions"><button class="primary tappable" onclick="closeReport();openAccountPanel()">${session ? 'Pro にする' : 'ログインして Pro にする'}</button></div></div>`;
+    el.innerHTML = `<div class="sheet report-sheet" role="dialog" aria-modal="true" aria-label="外食レポート">
+      <div class="report-head"><h2>📊 外食レポート</h2><button class="report-close tappable" onclick="closeReport()" aria-label="閉じる">×</button></div>
+      <div class="report-nav">
+        <button class="tappable" onclick="reportMove(1)" aria-label="前の月" ${idx >= months.length - 1 ? 'disabled' : ''}>◀</button>
+        <b>${esc(monthLabel(reportKey))}</b>
+        <button class="tappable" onclick="reportMove(-1)" aria-label="次の月" ${idx <= 0 ? 'disabled' : ''}>▶</button>
+      </div>
+      ${locked ? lockHtml : reportBodyHtml(r)}
+      ${(!locked && r.count > 0) ? `<div class="sheet-actions"><button class="secondary tappable" id="reportSaveBtn" onclick="saveReportImage()">画像で保存</button></div>` : ''}
+    </div>`;
+    el.addEventListener('click', (e) => { if(e.target === el) closeReport(); });
+    document.body.appendChild(el);
+    el.firstElementChild.scrollTop = keepScroll;
+  }
+
+  // 画像（1080×1350）を作って、共有シートか、ダウンロードで渡す
+  async function saveReportImage(){
+    const btn = document.getElementById('reportSaveBtn');
+    if(btn) btn.disabled = true;
+    try{
+      if(!canViewMonth(reportKey)) return;
+      const r = monthReport(reportKey);
+      const blob = await drawReportImage(r);
+      const fname = `meshi-report-${reportKey.split('-')[0]}-${String(Number(reportKey.split('-')[1]) + 1).padStart(2, '0')}.png`;
+      const file = new File([blob], fname, { type: 'image/png' });
+      if(navigator.canShare && navigator.canShare({ files: [file] })){
+        try{ await navigator.share({ files: [file], title: `外食レポート ${monthLabel(reportKey)}` }); }
+        catch(e){ if(e && e.name !== 'AbortError') throw e; }
+      }else{
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        showToast('画像を保存しました');
+      }
+    }catch(e){
+      showToast('画像を作れませんでした。もう一度お試しください');
+    }finally{
+      if(btn) btn.disabled = false;
+    }
+  }
+  async function drawReportImage(r){
+    try{ if(document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(res => setTimeout(res, 1500))]); }catch(e){}
+    const W = 1080, H = 1350, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const FONT = "'Zen Maru Gothic','Noto Sans JP','Hiragino Sans',sans-serif";
+    const rr = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };   // roundRect が使えない古い端末向け
+    const fit = (text, max) => { let t = String(text); while(g.measureText(t).width > max && t.length > 1) t = t.slice(0, -1); return t === String(text) ? t : t + '…'; };
+    g.fillStyle = '#FBF9F4'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#FFFFFF'; g.strokeStyle = '#E6E1D6'; g.lineWidth = 3;
+    rr(48, 48, W - 96, H - 96, 40); g.fill(); g.stroke();
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.fillStyle = '#2B2B28'; g.font = `700 44px ${FONT}`; g.fillText('外食レポート', 100, 150);
+    g.fillStyle = '#6B665A'; g.font = `500 34px ${FONT}`; g.textAlign = 'right'; g.fillText(monthLabel(r.key), W - 100, 150);
+    g.textAlign = 'left';
+    g.fillStyle = '#C6432A'; g.font = `900 120px ${FONT}`; g.fillText(yen(r.total), 100, 300);
+    g.fillStyle = '#6B665A'; g.font = `500 34px ${FONT}`;
+    g.fillText(`${r.count}回行って、1回あたり ${r.avg ? yen(r.avg) : '—'}`, 100, 360);
+    const diff = reportDiffText(r);
+    if(diff){ g.fillText(diff, 100, 410); }
+    let y = 500;
+    g.fillStyle = '#2B2B28'; g.font = `700 38px ${FONT}`; g.fillText('ジャンル別', 100, y); y += 34;
+    const maxG = r.genres.length ? Math.max(...r.genres.map(x => x.amt)) : 0;
+    for(const gr of r.genres){
+      g.fillStyle = '#2B2B28'; g.font = `500 32px ${FONT}`;
+      g.fillText(fit(gr.name, 420), 100, y + 40);
+      g.textAlign = 'right'; g.fillStyle = '#6B665A';
+      g.fillText(`${yen(gr.amt)}（${Math.round(gr.amt / r.total * 100)}%）`, W - 100, y + 40); g.textAlign = 'left';
+      g.fillStyle = '#E6E1D6'; rr(100, y + 56, W - 200, 18, 9); g.fill();
+      g.fillStyle = '#33475E'; rr(100, y + 56, Math.max(24, (W - 200) * gr.amt / maxG), 18, 9); g.fill();
+      y += 96;
+    }
+    y += 56;
+    g.fillStyle = '#2B2B28'; g.font = `700 38px ${FONT}`; g.fillText('よく行ったお店', 100, y); y += 20;
+    r.topStores.forEach((s, i) => {
+      g.fillStyle = '#2B2B28'; g.font = `500 32px ${FONT}`;
+      g.fillText(fit(`${i + 1}. ${s.name}`, 600), 100, y + 52);
+      g.textAlign = 'right'; g.fillStyle = '#6B665A';
+      g.fillText(`${s.count}回${s.total > 0 ? '・' + yen(s.total) : ''}`, W - 100, y + 52); g.textAlign = 'left';
+      y += 70;
+    });
+    g.fillStyle = '#6B665A'; g.font = `500 28px ${FONT}`; g.textAlign = 'center';
+    g.fillText('今日のメシくじ', W / 2, H - 90);
+    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/png'));
+  }
+
   function renderMonthSummary(){
     const mh = thisMonthHistory();
     const total = mh.reduce((a,h)=>a+histAmount(h), 0);
@@ -1705,7 +1920,9 @@
     }
     if(btn) btn.disabled = false;
   }
-  const isPro = () => !!(billing && billing.pro);
+  const PRO_CACHE_KEY = 'meshi-pro-cache';   // 通信できないときも、Proの人にレポートを見せるため、直近の状態を控えておく
+  const cachedPro = () => { try{ return !!session && localStorage.getItem(PRO_CACHE_KEY) === '1'; }catch(e){ return false; } };
+  const isPro = () => billing ? !!billing.pro : cachedPro();
 
   async function loadBilling(){
     if(!session || !proUiOn()){ billing = null; renderPro(); return; }
@@ -1714,6 +1931,7 @@
       if(r.status === 401){ logout(true); return; }
       billing = r.status === 200 ? r.body : null;
       if(billing && Number.isInteger(billing.extraSlots)){ try{ localStorage.setItem(EXTRA_SLOTS_KEY, String(billing.extraSlots)); }catch(e){} }
+      if(billing){ try{ localStorage.setItem(PRO_CACHE_KEY, billing.pro ? '1' : '0'); }catch(e){} }
     }catch(e){ billing = null; }
     renderPro();
     renderSlotInfo();
@@ -1810,6 +2028,7 @@
       localStorage.removeItem(SYNC_META_KEY);
       localStorage.removeItem(SYNC_DIRTY_KEY);
       localStorage.removeItem(EXTRA_SLOTS_KEY);
+      localStorage.removeItem(PRO_CACHE_KEY);
     }catch(e){}
     updateAccountUI();
     renderGoogleButton();
