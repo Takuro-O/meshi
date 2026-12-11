@@ -298,6 +298,8 @@
   .account-btn{border:1px solid var(--c-line);background:var(--c-surface);color:var(--c-ink);border-radius:var(--radius-s);padding:8px 14px;font-size:13px;cursor:pointer;}
   .sync-status{font-size:12px;color:var(--c-sub);margin-top:8px;}
   .sync-status.err{color:var(--c-red);}
+  .legal-links{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;padding:20px 16px calc(28px + env(safe-area-inset-bottom));font-size:.8rem}
+  .legal-links a{color:var(--c-sub);text-decoration:underline;padding:6px 0}
 </style>
 </head>
 <body>
@@ -454,7 +456,7 @@
     <div id="accountBody" class="accordion-body" style="display:none;">
     <div id="accountLoggedOut">
       <div id="googleBtn"></div>
-      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。</p>
+      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。詳しくは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
     </div>
     <div id="accountLoggedIn" style="display:none;">
       <div class="account-row">
@@ -472,6 +474,8 @@
 
   <p id="saveError" class="save-error" style="display:none;">保存に失敗しました。ブラウザの空き容量を確認してください。</p>
 </div>
+
+<footer class="legal-links"><a href="privacy.html">プライバシーポリシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特定商取引法に基づく表示</a></footer>
 
 <script>
   const STORAGE_KEY = 'meshi-gacha-data';
