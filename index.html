@@ -1134,6 +1134,7 @@
     }).join('') + (!histShowAll && state.history.length > 30 ? `<button class="text tappable" style="padding:10px;font-size:13px;color:var(--c-sub);" onclick="histShowAll=true;renderHistory()">さらに表示（残り${state.history.length - 30}件）</button>` : '');
   }
 
+  // 注意：月は 0 始まり（12月 = 「2026-11」）。画面に出すときは +1 すること。
   function monthKey(d){
     return `${d.getFullYear()}-${d.getMonth()}`;
   }
