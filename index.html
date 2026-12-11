@@ -109,7 +109,7 @@
   .goal-form{display:flex;gap:8px;}
   .goal-form input{flex:1;min-width:0;}
   .goal-form input, .settings-goal input{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;}
-  .goal-link{align-self:flex-start;font-size:13px;font-weight:700;color:var(--c-indigo);padding:6px 0;}
+  .goal-link{align-self:flex-start;font-size:13px;font-weight:700;color:var(--c-indigo);padding:12px 0;min-height:44px;}
   .settings-body{max-height:none !important;overflow:visible !important;gap:18px !important;}
   .settings-block{display:flex;flex-direction:column;gap:8px;}
   .settings-block h3{margin:0;font-size:13px;font-weight:700;color:var(--c-ink);}
@@ -128,20 +128,20 @@
   .household-row{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:6px;}
   .stepper{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--c-ink);font-weight:700;}
   .stepper b{min-width:1.6em;text-align:center;font-size:18px;}
-  .stepper button{width:34px;height:34px;border-radius:50%;border:1px solid var(--c-line);background:var(--c-surface);font-size:18px;line-height:1;color:var(--c-indigo);}
+  .stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--c-line);background:var(--c-surface);font-size:18px;line-height:1;color:var(--c-indigo);}
   .skip-tag{font-size:11px;color:var(--c-sub);background:var(--c-paper);border:1px solid var(--c-line);border-radius:999px;padding:2px 8px;}
   .btn-sample{margin-top:8px;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;background:var(--c-paper);border:1px solid var(--c-indigo);color:var(--c-indigo);}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
   .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
   .budget-chips{display:flex;flex-wrap:wrap;gap:6px;}
-  .budget-chip{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:600;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);}
+  .budget-chip{padding:0 14px;min-height:40px;display:inline-flex;align-items:center;border-radius:999px;font-size:13px;font-weight:600;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-ink);}
   .budget-chip.active{background:var(--c-indigo);border-color:var(--c-indigo);color:#fff;}
   .budget-hint{font-size:11px;color:var(--c-sub);margin:0;line-height:1.5;}
   .reveal-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
   .btn-route{display:flex;align-items:center;gap:4px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-indigo);text-decoration:none;}
   .btn-skip-link{padding:8px 10px;font-size:13px;color:var(--c-sub);background:transparent;text-decoration:underline;}
   .slot-info{margin:0;font-size:12px;color:var(--c-sub);text-align:center;}
-  .slot-info button{color:var(--c-red);font-weight:700;font-size:12px;text-decoration:underline;margin-left:6px;}
+  .slot-info button{color:var(--c-red);font-weight:700;font-size:12px;text-decoration:underline;margin-left:6px;padding:14px 6px;margin-top:-14px;margin-bottom:-14px;}
   .nearby-btn{padding:12px;border-radius:12px;border:1px dashed var(--c-indigo);color:var(--c-indigo);font-weight:700;font-size:14px;background:transparent;}
   .nearby-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;}
   .nearby-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-paper);}
@@ -180,10 +180,10 @@
   .form-row{display:flex;flex-direction:column;gap:8px;}
   .form-row input{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;}
   .form-row-inline{display:flex;gap:8px;}
-  .form-row-inline input{flex:1;}
-  .genre-select{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;color:var(--c-ink);appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--c-sub) 50%),linear-gradient(135deg,var(--c-sub) 50%,transparent 50%);background-position:calc(100% - 18px) center,calc(100% - 13px) center;background-size:5px 5px,5px 5px;background-repeat:no-repeat;}
+  .form-row-inline input{flex:1;min-width:0;}
+  .genre-select{width:100%;padding:12px;font-size:16px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;color:var(--c-ink);appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--c-sub) 50%),linear-gradient(135deg,var(--c-sub) 50%,transparent 50%);background-position:calc(100% - 18px) center,calc(100% - 13px) center;background-size:5px 5px,5px 5px;background-repeat:no-repeat;}
   .genre-select option{background:var(--c-surface);color:var(--c-ink);}
-  .add-btn{width:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--c-red);color:#fff;font-size:20px;font-weight:700;}
+  .add-btn{flex:none;width:48px;min-height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--c-red);color:#fff;font-size:20px;font-weight:700;}
   .add-btn:disabled{background:var(--c-line);color:var(--c-sub);}
 
   /* ---- アコーディオン ---- */
@@ -197,8 +197,8 @@
   .store-row{background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;}
   .store-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
   .store-row-top .name{font-size:15px;font-weight:700;color:var(--c-ink);}
-  .store-row-actions{display:flex;gap:12px;flex:none;}
-  .icon-btn{padding:2px;color:var(--c-sub);}
+  .store-row-actions{display:flex;gap:0;flex:none;margin:-8px -8px -8px 0;}
+  .icon-btn{min-width:44px;min-height:44px;padding:0;font-size:18px;display:inline-flex;align-items:center;justify-content:center;color:var(--c-sub);}
   .icon-btn.edit{color:var(--c-indigo);}
   .icon-btn.del{color:var(--c-red);}
   .store-row-meta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--c-sub);flex-wrap:wrap;}
@@ -219,13 +219,13 @@
   .stars-row{display:flex;align-items:center;gap:6px;margin-top:2px;}
   .stars-label{font-size:11px;color:var(--c-sub);}
   .stars{display:flex;gap:0;}
-  .star{font-size:19px;padding:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:30px;color:var(--c-line);}
+  .star{font-size:19px;padding:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;color:var(--c-line);}
   .star.filled{color:var(--c-gold);}
   .cooldown-tag{font-size:11px;color:var(--c-red);}
 
   /* ---- 編集フォーム（行内） ---- */
   .store-edit{display:flex;flex-direction:column;gap:8px;}
-  .store-edit input,.store-edit select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--c-line);background:var(--c-surface);font-size:14px;color:var(--c-ink);}
+  .store-edit input,.store-edit select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--c-line);background:var(--c-surface);font-size:16px;color:var(--c-ink);}
   .store-edit-actions{display:flex;gap:8px;}
   .btn-save-edit{flex:1;padding:9px;border-radius:10px;background:var(--c-indigo);color:#fff;font-size:13px;font-weight:700;}
   .btn-cancel-edit{flex:1;padding:9px;border-radius:10px;border:1px solid var(--c-line);color:var(--c-sub);font-size:13px;font-weight:700;background:var(--c-surface);}
@@ -233,16 +233,16 @@
   .hist-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);}
   .hist-row .name{font-size:14px;color:var(--c-ink);}
   .hist-row .genre-txt{font-size:11px;color:var(--c-sub);margin-left:6px;}
-  .hist-row .hist-amt{margin-left:auto;margin-right:10px;font-size:13px;color:var(--c-ink);background:transparent;text-decoration:underline dotted;}
+  .hist-row .hist-amt{margin-left:auto;margin-right:2px;min-height:44px;padding:0 8px;font-size:13px;color:var(--c-ink);background:transparent;text-decoration:underline dotted;}
   .hist-row .hist-amt.none{color:var(--c-sub);}
   .hist-row .date{font-size:12px;color:var(--c-sub);flex:none;}
 
   .genre-chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
   .genre-chip{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;border-radius:999px;background:var(--c-paper);border:1px solid var(--c-line);font-size:13px;color:var(--c-ink);}
   .genre-chip.locked{opacity:0.55;padding-right:12px;}
-  .genre-chip button{color:var(--c-sub);font-size:15px;line-height:1;padding:3px;}
+  .genre-chip button{color:var(--c-sub);font-size:15px;line-height:1;padding:12px 10px;margin:-12px -8px -12px -4px;}
   .genre-add-row{display:flex;gap:8px;}
-  .genre-add-row input{flex:1;padding:10px 12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);font-size:14px;color:var(--c-ink);}
+  .genre-add-row input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);font-size:16px;color:var(--c-ink);}
   .genre-settings-msg{font-size:12px;color:var(--c-red);margin-top:10px;}
   .empty-text{font-size:12px;color:var(--c-sub);padding:4px 0;}
   .save-error{font-size:12px;color:var(--c-red);text-align:center;}
@@ -332,7 +332,7 @@
       </select>
       <div id="budgetChips" class="budget-chips"></div>
       <div class="form-row-inline">
-        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="1人あたりの予算（円）※任意">
+        <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="1人あたりの予算（円）">
         <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
       </div>
       <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝安め ／ 2,000円以上＝高め ／ その間＝普通</p>
@@ -1084,7 +1084,7 @@
           <div class="store-edit">
             <input id="edit-name-${s.id}" type="text" value="${esc(s.name)}" placeholder="店名">
             <select id="edit-genre-${s.id}">${genreOptionsHtml(s.genre)}</select>
-            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="1人あたりの予算（円）※任意">
+            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="1人あたりの予算（円）">
             <div class="store-edit-actions">
               <button class="btn-save-edit tappable" onclick="saveEdit('${s.id}')">保存</button>
               <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
