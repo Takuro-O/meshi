@@ -231,6 +231,8 @@
   .hist-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);}
   .hist-row .name{font-size:14px;color:var(--c-ink);}
   .hist-row .genre-txt{font-size:11px;color:var(--c-sub);margin-left:6px;}
+  .hist-row .hist-amt{margin-left:auto;margin-right:10px;font-size:13px;color:var(--c-ink);background:transparent;text-decoration:underline dotted;}
+  .hist-row .hist-amt.none{color:var(--c-sub);}
   .hist-row .date{font-size:12px;color:var(--c-sub);flex:none;}
 
   .genre-chip-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
@@ -447,6 +449,7 @@
     return h.adults + h.children * CHILD_RATE;
   }
   function partyTotal(unit){ return Math.round(unit * partyFactor()); }
+  const HISTORY_MAX = 800;   // 毎日記録しても約2年ぶん
   function histAmount(h){ return h.total != null ? h.total : (h.budget || 0); }   // 古い履歴は1人ぶん
 
   function genreOptionsHtml(selected){
@@ -874,8 +877,9 @@
     if(tier === '高め'){
       state.tierCooldowns[tier] = state.visitCounter;
     }
-    state.history.unshift({ id: uid(), storeId: result.id, name: result.name, genre: result.genre, budget: result.budget, total: result.budget ? partyTotal(result.budget) : 0, party: normalizeHousehold(state.household), tier, date: new Date().toISOString() });
-    state.history = state.history.slice(0,100);
+    const histId = uid();
+    state.history.unshift({ id: histId, storeId: result.id, name: result.name, genre: result.genre, budget: result.budget, total: result.budget ? partyTotal(result.budget) : 0, party: normalizeHousehold(state.household), tier, date: new Date().toISOString() });
+    state.history = state.history.slice(0, HISTORY_MAX);
     save();
     haptic('heavy');
     const visited = result;
@@ -886,7 +890,45 @@
     const pace = budgetPace();
     let msg = '✔ いってらっしゃい！記録しました：' + visited.name + (total ? '（¥' + total.toLocaleString() + '）' : '');
     if(pace.status !== 'none') msg += pace.remaining >= 0 ? ' ・今月の残り ¥' + pace.remaining.toLocaleString() : ' ・今月の予算を超えました';
-    showToast(msg);
+    if(!total){ openAmountSheet(histId, true); return; }   // 予算なしの店は、金額を聞く
+    showToast(msg, '金額を直す', () => openAmountSheet(histId, false));
+  }
+
+  /* ---- 金額の入力・修正（実際に払った合計） ---- */
+  function closeAmountSheet(){ const el = document.getElementById('amountSheet'); if(el) el.remove(); }
+  function openAmountSheet(histId, first){
+    const h = state.history.find(x => x.id === histId);
+    if(!h) return;
+    closeAmountSheet();
+    const cur = histAmount(h);
+    const back = document.createElement('div');
+    back.className = 'sheet-backdrop';
+    back.id = 'amountSheet';
+    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="金額">
+      <h2>${first ? 'いくらでしたか？' : '金額を直す'}</h2>
+      <p>${esc(h.name)} で払った、家族ぜんぶの合計（円）を入れてください。${first ? '分からなければ、金額なしで記録できます。' : ''}</p>
+      <input id="amountInput" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="例：2400" value="${cur > 0 ? cur : ''}" style="padding:12px;border:1px solid var(--c-line);border-radius:12px;font-size:16px;">
+      <div class="sheet-actions">
+        <button class="primary tappable" onclick="saveAmount('${esc(histId)}')">記録する</button>
+        <button class="text tappable" onclick="closeAmountSheet()">${first ? '金額なしで記録' : '閉じる'}</button>
+      </div></div>`;
+    back.addEventListener('click', (e) => { if(e.target === back) closeAmountSheet(); });
+    document.body.appendChild(back);
+    const input = document.getElementById('amountInput');
+    if(input) setTimeout(() => input.focus(), 50);
+  }
+  function saveAmount(histId){
+    const h = state.history.find(x => x.id === histId);
+    if(!h) return;
+    const v = Number(document.getElementById('amountInput').value);
+    if(!Number.isFinite(v) || v < 0 || v > 1000000){ showToast('0〜1,000,000円で入れてください'); return; }
+    h.total = Math.round(v);
+    h.actual = true;
+    h.editedAt = Date.now();
+    save();
+    closeAmountSheet();
+    renderAll();
+    showToast('金額を ¥' + h.total.toLocaleString() + ' にしました');
   }
 
   function dismissResult(){
@@ -1075,23 +1117,42 @@
     }).join('');
   }
 
+  let histShowAll = false;
   function renderHistory(){
     const body = document.getElementById('histBody');
     if(state.history.length === 0){
       body.innerHTML = `<p class="empty-text">まだ行った記録がありません</p>`;
       return;
     }
-    body.innerHTML = state.history.map(h => {
+    const rows = histShowAll ? state.history : state.history.slice(0, 30);
+    body.innerHTML = rows.map(h => {
       const d = new Date(h.date);
       const dateStr = d.toLocaleDateString('ja-JP', { month:'short', day:'numeric' });
-      return `<div class="hist-row"><span class="name">${esc(h.name)}${h.genre ? `<span class="genre-txt">${esc(h.genre)}</span>` : ''}</span><span class="date">${dateStr}</span></div>`;
-    }).join('');
+      const amt = histAmount(h);
+      const amtLabel = amt > 0 ? (h.actual ? '¥' : '約¥') + amt.toLocaleString() : '金額なし';
+      return `<div class="hist-row"><span class="name">${esc(h.name)}${h.genre ? `<span class="genre-txt">${esc(h.genre)}</span>` : ''}</span><button class="hist-amt tappable${amt > 0 ? '' : ' none'}" onclick="openAmountSheet('${esc(h.id)}', false)" aria-label="金額を直す">${amtLabel}</button><span class="date">${dateStr}</span></div>`;
+    }).join('') + (!histShowAll && state.history.length > 30 ? `<button class="text tappable" style="padding:10px;font-size:13px;color:var(--c-sub);" onclick="histShowAll=true;renderHistory()">さらに表示（残り${state.history.length - 30}件）</button>` : '');
   }
 
   function monthKey(d){
     return `${d.getFullYear()}-${d.getMonth()}`;
   }
 
+  // 月ごとの集計（合計・回数・金額なしの回数・ジャンル別）。新しい月が先頭。
+  function monthlySummary(){
+    const map = new Map();
+    for(const h of state.history){
+      const key = monthKey(new Date(h.date));
+      let m = map.get(key);
+      if(!m){ m = { month: key, total: 0, count: 0, unknown: 0, byGenre: {} }; map.set(key, m); }
+      const amt = histAmount(h);
+      m.count++;
+      if(amt > 0){ m.total += amt; m.byGenre[h.genre || 'その他'] = (m.byGenre[h.genre || 'その他'] || 0) + amt; }
+      else m.unknown++;
+    }
+    const ym = (k) => { const [y, m] = k.split('-').map(Number); return y * 12 + m; };   // 「2026-9」と「2026-12」を正しく比べる
+    return [...map.values()].sort((a,b) => ym(b.month) - ym(a.month));
+  }
   function thisMonthHistory(){
     const key = monthKey(new Date());
     return state.history.filter(h => monthKey(new Date(h.date)) === key);
@@ -1114,10 +1175,11 @@
     }
 
     const counts = { '高め':0, '普通':0, '安め':0 };
+    const unknown = mh.filter(h => !(histAmount(h) > 0)).length;
     mh.forEach(h => { if(counts[h.tier] != null) counts[h.tier]++; });
     tierEl.innerHTML = Object.keys(counts).map(tier => `
       <span class="tier-breakdown-item"><span class="tier-dot ${tier}"></span>${tier} ${counts[tier]}回</span>
-    `).join('');
+    `).join('') + (unknown ? `<span class="tier-breakdown-item" style="color:var(--c-sub)">金額なし ${unknown}回</span>` : '');
   }
 
   /* ---- トースト（短い知らせ・元に戻す） ---- */
@@ -1424,8 +1486,11 @@
       else byId.set(s.id, { ...cur, skips });
     }
     const hist = new Map();
-    for(const h of [...(a.history||[]), ...(b.history||[])]) hist.set(h.id, h);
-    const history = [...hist.values()].sort((x,y)=> String(y.date).localeCompare(String(x.date))).slice(0,100);
+    for(const h of [...(a.history||[]), ...(b.history||[])]){
+      const cur = hist.get(h.id);
+      if(!cur || (h.editedAt||0) > (cur.editedAt||0)) hist.set(h.id, h);   // 金額を直した方を残す
+    }
+    const history = [...hist.values()].sort((x,y)=> String(y.date).localeCompare(String(x.date))).slice(0, HISTORY_MAX);
     const genres = [...new Set([...(a.genres||[]), ...(b.genres||[])])];
     const maxMap = (m1, m2) => {
       const out = {...(m1||{})};
