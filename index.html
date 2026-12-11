@@ -321,6 +321,21 @@
   .tab-btn.active{color:var(--c-red);}
   .tab-btn.active .ti{filter:none;opacity:1;}
   #addBody,#listBody,#histBody{max-height:none;}
+  /* 今日の絞り込み：コンパクトに。「この条件で引く」は画面下に付いてくる */
+  #filterBody{max-height:none;overflow:visible;padding-bottom:0;}
+  #filterBody .filter-block{padding:0 16px;}
+  #filterBody .exclude-title{font-size:13px;margin-bottom:2px;}
+  #filterBody .exclude-sub{font-size:11px;margin-bottom:8px;}
+  #filterBody .exclude-chips{gap:6px;}
+  #filterBody .chip{padding:6px 10px;font-size:13px;gap:6px;}
+  #filterBody .chip .box{width:15px;height:15px;font-size:10px;}
+  #filterBody .chip .pct{margin-left:2px;}
+  #tierChips{display:grid;grid-template-columns:repeat(3,1fr);}
+  #tierChips .chip{flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;border-radius:14px;}
+  #tierChips .chip .pct{margin-left:0;}
+  .tier-range{display:block;font-size:11px;font-weight:400;color:var(--c-sub);}
+  .filter-go{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));padding:10px 16px 12px;background:linear-gradient(to top,rgba(255,255,255,.98) 70%,rgba(255,255,255,0));}
+  .filter-go .spin-btn{padding:11px 0;font-size:15px;}
   .account-note a{color:var(--c-red);}
   .legal-links{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;padding:20px 16px calc(28px + env(safe-area-inset-bottom));font-size:.8rem}
   .legal-links a{color:var(--c-sub);text-decoration:underline;padding:6px 0}
@@ -353,7 +368,7 @@
     <div id="filterBody" class="accordion-body" style="display:none;gap:18px;">
   <section id="tierPanel" class="filter-block" style="display:none;">
     <div class="exclude-title">💴 今日の予算感</div>
-    <p class="exclude-sub">選んだ価格帯の店だけから引きます（選ばなければ、すべて）</p>
+    <p class="exclude-sub">選んだ価格帯だけから引きます（未選択＝すべて）</p>
     <div id="tierChips" class="exclude-chips exclude-chips-grid"></div>
   </section>
 
@@ -362,6 +377,7 @@
     <p class="exclude-sub">タップすると、そのジャンルの店を今回だけ除外します</p>
     <div id="excludeChips" class="exclude-chips exclude-chips-grid"></div>
   </section>
+  <div class="filter-go"><button class="spin-btn tappable" onclick="filterSpin()">この条件でおみくじを引く</button></div>
     </div>
   </section>
 </div>
@@ -916,6 +932,12 @@
     return list[list.length-1];
   }
 
+  function filterSpin(){
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const b = document.getElementById('spinBtn');
+    if(b && !b.disabled) setTimeout(() => b.click(), 250);
+  }
+
   function spin(excludeId){
     let list = candidates();
     if(excludeId) list = list.filter(s => s.id !== excludeId);   // 引き直しでは直前の店を除く
@@ -1000,7 +1022,7 @@
     panel.style.display = 'block';
     const counts = { '安め':0, '普通':0, '高め':0 };
     state.stores.filter(s => inScene(s) && isEligible(s) && !excludedGenres.has(s.genre)).forEach(s => { if(counts[s.tier] != null) counts[s.tier]++; });
-    const labels = { '安め':`お手軽（〜¥${TIER_LOW_MAX.toLocaleString()}）`, '普通':'普通', '高め':`ご褒美（¥${TIER_HIGH_MIN.toLocaleString()}〜）` };
+    const labels = { '安め':`お手軽<small class="tier-range">〜¥${TIER_LOW_MAX.toLocaleString()}</small>`, '普通':'普通<small class="tier-range">その間</small>', '高め':`ご褒美<small class="tier-range">¥${TIER_HIGH_MIN.toLocaleString()}〜</small>` };
     document.getElementById('tierChips').innerHTML = ['安め','普通','高め'].map(t => `
       <button class="chip tappable${selectedTiers.has(t)?' excluded':''}" onclick="toggleTier('${t}')">
         <span class="box">${selectedTiers.has(t) ? '✓' : ''}</span>
