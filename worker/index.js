@@ -258,7 +258,8 @@ async function applyStripeEvent(env, event) {
   ).bind(sub, customer || null, subscriptionId, status, cancel, periodEnd, event.created || 0, now, cancel).run();
 }
 
-const priceIdFor = (env, plan) => (plan === 'monthly' ? env.PRICE_MONTHLY : plan === 'yearly' ? env.PRICE_YEARLY : null);
+// Pro の価格はサーバーで固定し、決済のたびに price_data で渡す（Stripe 側に価格を事前作成しなくてよい）
+const PRO_PLANS = { monthly: { yen: 200, interval: 'month' }, yearly: { yen: 1980, interval: 'year' } };
 
 async function readJson(request) {
   const text = await request.text();
@@ -328,7 +329,7 @@ export default {
         const auth = request.headers.get('Authorization') || '';
         const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
-        const enabled = !!(env.STRIPE_SECRET_KEY && env.PRICE_MONTHLY && env.PRICE_YEARLY);
+        const enabled = !!env.STRIPE_SECRET_KEY;
         const slotsEnabled = !!env.STRIPE_SECRET_KEY;
         const row = await getSubscriptionRow(env, sub);
 
@@ -376,13 +377,16 @@ export default {
 
         if (url.pathname === '/billing/checkout' && request.method === 'POST') {
           const { plan } = await readJson(request);
-          const price = priceIdFor(env, plan);
-          if (!price) return json({ error: 'bad_request' }, 400, cors);
+          const planDef = Object.prototype.hasOwnProperty.call(PRO_PLANS, plan) ? PRO_PLANS[plan] : null;
+          if (!planDef) return json({ error: 'bad_request' }, 400, cors);
           if (row && isProStatus(row.status)) return json({ error: 'already_pro' }, 409, cors);
           const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
           const params = {
             mode: 'subscription',
-            'line_items[0][price]': price,
+            'line_items[0][price_data][currency]': 'jpy',
+            'line_items[0][price_data][unit_amount]': String(planDef.yen),
+            'line_items[0][price_data][recurring][interval]': planDef.interval,
+            'line_items[0][price_data][product_data][name]': '今日のメシくじ Pro',
             'line_items[0][quantity]': '1',
             client_reference_id: sub,
             'subscription_data[metadata][sub]': sub,
