@@ -975,9 +975,11 @@
     return esc(String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
   }
 
-  // 店名からGoogleマップの検索結果を開くURL（APIキー不要）
-  function mapUrl(name){
-    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name);
+  // 現在地からのルート検索を開くURL（APIキー不要・無料）。出発地は省略＝現在地。
+  // 近くの検索から登録した店は住所も付けて、同名店との取り違えを減らす。
+  function routeUrl(store){
+    const dest = store.addr ? store.name + ' ' + store.addr : store.name;
+    return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest);
   }
 
   function renderMachine(){
@@ -1007,7 +1009,7 @@
             ${list.some(s => s.id !== result.id) ? `<button class="btn-reroll tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
           </div>
           <div class="reveal-links">
-            <a class="btn-route tappable" href="${esc(mapUrl(result.name))}" target="_blank" rel="noopener noreferrer">📍 地図</a>
+            <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer">🧭 ここへのルート</a>
             ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
           </div>
         </div>`;
@@ -1107,7 +1109,7 @@
         <div class="store-row-top">
           <span class="name">${esc(s.name)}</span>
           <div class="store-row-actions">
-            <a class="icon-btn map tappable" href="${esc(mapUrl(s.name))}" target="_blank" rel="noopener noreferrer" aria-label="地図で開く">📍</a>
+            <a class="icon-btn map tappable" href="${esc(routeUrl(s))}" target="_blank" rel="noopener noreferrer" aria-label="ルートを検索">🧭</a>
             <button class="icon-btn edit tappable" onclick="startEdit('${s.id}')">✏️</button>
             <button class="icon-btn del tappable" onclick="removeStore('${s.id}')">🗑</button>
           </div>
@@ -1446,7 +1448,7 @@
     const p = nearbyPlaces[i];
     if(!p || state.stores.some(s => s.name === p.name)) return;
     if(!state.genres.includes(p.genre)) state.genres.push(p.genre);
-    state.stores.push({ id: uid(), name: p.name, budget: null, genre: p.genre, tier: classifyTier(null), visits: 0, favorite: 3, lastVisitAt: null });
+    state.stores.push({ id: uid(), name: p.name, addr: p.address || '', budget: null, genre: p.genre, tier: classifyTier(null), visits: 0, favorite: 3, lastVisitAt: null });
     save();
     haptic();
     refreshGenreSelectOptions();
