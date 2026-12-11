@@ -60,6 +60,7 @@ ck('toast above tab bar ('+Math.round(tg)+')',tg>=0);
 // sheet covers bar
 await pg.evaluate(()=>{document.querySelector('.toast')?.remove();});
 // scroll resets on tab change
+await pg.waitForTimeout(700); // 前の smooth scroll が終わるのを待つ
 await pg.locator('#tabBar [data-tab=stores]').click();
 ck('scroll reset on tab change',await ev(()=>window.scrollY)===0);
 // add store from stores tab still works
