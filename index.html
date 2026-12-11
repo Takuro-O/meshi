@@ -1730,12 +1730,13 @@
         ? (billing.periodEnd ? `${fmtDate(billing.periodEnd)} で終了します（解約済み）。それまでは使えます。` : '解約済みです。期間の終わりまで使えます。')
         : (billing.periodEnd ? `次回の更新日：${fmtDate(billing.periodEnd)}` : '');
       box.innerHTML = `<h3>✨ Pro をご利用中</h3>
+        <p>お店の登録枠 +10件 が付いています。</p>
         ${billing.status === 'past_due' ? '<p class="pro-warn">お支払いを確認できていません。支払い方法を更新してください。</p>' : ''}
         ${endLine ? `<p>${esc(endLine)}</p>` : ''}
         <button class="account-btn tappable" id="proPortalBtn" onclick="openPortal()">支払い・解約の管理</button>`;
     }else{
       box.innerHTML = `<h3>✨ Pro にする</h3>
-        <p>外食レポート（過去の月のふり返り・画像で保存）が使えます。いつでも解約できます。料金は税込です。</p>
+        <p>外食レポート（過去の月のふり返り・画像で保存）が使えて、お店の登録枠も +10件 増えます。いつでも解約できます。料金は税込です。</p>
         <div class="pro-plans">
           <button class="tappable" onclick="startCheckout('monthly', this)">月額 200円<small>毎月</small></button>
           <button class="tappable" onclick="startCheckout('yearly', this)">年額 1,980円<small>約17%おトク</small></button>

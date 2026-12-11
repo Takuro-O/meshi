@@ -196,6 +196,7 @@ async function getSubscriptionRow(env, sub) {
 const SLOT_PACK_SIZE = 10;
 // 購入できる組み合わせ：パック数(10件単位) → 税込の円。50件だけ割引。サーバー側で固定し、金額の改ざんを防ぐ
 const SLOT_PACKS = { 1: 100, 3: 300, 5: 400 };
+const PRO_BONUS_SLOTS = 10;   // Pro契約中は登録枠 +10件（解約すると枠は戻るが、登録済みの店はそのまま使える）
 const slotYen = (units) => (Number.isInteger(units) ? SLOT_PACKS[units] : undefined);
 async function applySlotPurchase(env, session) {
   const md = session.metadata || {};
@@ -363,7 +364,7 @@ export default {
           return json({
             enabled,
             slotsEnabled,
-            extraSlots: await getExtraSlots(env, sub),
+            extraSlots: (await getExtraSlots(env, sub)) + (row && isProStatus(row.status) ? PRO_BONUS_SLOTS : 0),
             pro: !!(row && isProStatus(row.status)),
             status: row ? row.status : null,
             cancelAtPeriodEnd: !!(row && row.cancel_at_period_end),
