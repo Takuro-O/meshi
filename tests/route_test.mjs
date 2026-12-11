@@ -1,0 +1,10 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const b = await chromium.launch(); const p = await b.newPage({viewport:{width:390,height:844}});
+const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>{ localStorage.setItem('meshi-nudge-seen','1'); localStorage.setItem('meshi-gacha-data', JSON.stringify({stores:[{id:'a',name:'テスト食堂',addr:'東京都渋谷区1-2-3',budget:1000,genre:'和食',tier:'mid',visits:0,favorite:3,lastVisitAt:null}],genres:['和食'],history:[],household:1})); });
+await p.goto('file://'+process.cwd()+'/index.html');
+await p.waitForTimeout(500);
+const hrefs = await p.$$eval('a[href*="maps/dir"]', a=>a.map(x=>x.href));
+console.log(hrefs);
+console.log(errs);
+await b.close();
