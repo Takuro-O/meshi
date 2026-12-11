@@ -221,7 +221,7 @@
   .accordion-body::-webkit-scrollbar-thumb{background:var(--c-line);border-radius:4px;}
 
   /* ---- 店一覧 行 ---- */
-  .store-row{background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;}
+  .store-row{background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;}
   .store-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
   .store-row-top .name{font-size:15px;font-weight:700;color:var(--c-ink);}
   .store-row-actions{display:flex;gap:0;flex:none;margin:-8px -8px -8px 0;}
@@ -246,7 +246,13 @@
   .stars-row{display:flex;align-items:center;gap:6px;margin-top:2px;}
   .stars-label{font-size:11px;color:var(--c-sub);}
   .stars{display:flex;gap:0;}
-  .star{font-size:19px;padding:4px;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;color:var(--c-line);}
+  .star{font-size:17px;padding:2px;line-height:1;display:inline-flex;align-items:center;justify-content:center;min-width:27px;min-height:36px;color:var(--c-line);}
+  .store-row-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+  .store-row-sub .store-row-meta{flex:1 1 0;min-width:0;}
+  .store-row-sub .stars{flex:none;}
+  .store-row-sub .store-row-meta{gap:0 6px;}
+  .store-row-meta .nw{white-space:nowrap;}
+  .store-row-sub .stars{margin-right:-2px;}
   .star.filled{color:var(--c-gold);}
   .cooldown-tag{font-size:11px;color:var(--c-red);}
 
@@ -674,7 +680,7 @@
     return '普通';
   }
 
-  const BUDGET_PRESETS = [500, 1000, 1500, 2000, 3000, 5000];
+  const BUDGET_PRESETS = [500, 1000, 2000];   // お手軽 / 普通 / ご褒美 の目安
   function renderBudgetChips(){
     const cur = Number(document.getElementById('budgetInput').value) || 0;
     document.getElementById('budgetChips').innerHTML = BUDGET_PRESETS.map(v =>
@@ -1307,14 +1313,13 @@
             <button class="icon-btn del tappable" onclick="removeStore('${s.id}')">🗑</button>
           </div>
         </div>
+        <div class="store-row-sub">
         <div class="store-row-meta">
-          <span class="tier-dot ${tier}"></span>
-          <span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? `/人（家族 ¥${partyTotal(s.budget).toLocaleString()}）` : '') : '予算未設定'} ・ ${s.visits}回</span>
+          <span class="nw"><span class="tier-dot ${tier}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? '/人' : '') : '予算未設定'} ・ ${s.visits}回</span>
+          ${s.budget && partyFactor() !== 1 ? `<span>家族 ¥${partyTotal(s.budget).toLocaleString()}</span>` : ''}
           ${storeAreas(s).filter(a => state.areas.includes(a)).map(a => `<span class="area-tag">${esc(a)}</span>`).join('')}
         </div>
-        <div class="stars-row">
-          <span class="stars-label">好み</span>
-          <span class="stars">${stars}</span>
+        <span class="stars" role="group" aria-label="好み">${stars}</span>
         </div>
         ${cooldownHtml}
         ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${s.id}')" title="タップで元に戻す">「引き直す」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
