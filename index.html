@@ -306,6 +306,9 @@
   .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
   .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
+  .stats-opt{display:flex;align-items:flex-start;gap:8px;margin-top:14px;font-size:12px;color:var(--c-sub);line-height:1.5;}
+  .stats-opt input{margin-top:3px;width:18px;height:18px;flex:none;}
+  .stats-opt a{color:var(--c-red);}
   .feedback-link{display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;font-weight:700;}
   .backup-row{display:flex;flex-wrap:wrap;gap:8px;}
   .backup-row .account-btn{flex:1;min-height:44px;}
@@ -501,7 +504,8 @@
   <section class="panel" id="feedbackPanel">
     <div class="section-title">💬 ご意見・ご要望</div>
     <p class="budget-hint" style="margin:6px 0 12px;">使いにくいところ、あったらいいなと思う機能など、なんでも教えてください。メールアドレスの入力は、いりません。</p>
-    <a class="account-btn tappable feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSebRCnS40Ux1sOPWTJd1Fbl6xzfXm_T56f6bSz5yraW-2ao8A/viewform" target="_blank" rel="noopener noreferrer">フォームを開く</a>
+    <a class="account-btn tappable feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSebRCnS40Ux1sOPWTJd1Fbl6xzfXm_T56f6bSz5yraW-2ao8A/viewform" target="_blank" rel="noopener noreferrer" onclick="track('feedback_open')">フォームを開く</a>
+    <label class="stats-opt"><input type="checkbox" id="statsChk" onchange="setStats(this.checked)"> 使い方の統計を送る（個人は特定されません。<a href="privacy.html">詳しく</a>）</label>
   </section>
 
   <section class="panel" id="backupPanel">
@@ -786,6 +790,7 @@
     if(!canAddStore()){ openSlotsSheet(); return; }
     const tier = classifyTier(parsed.budget);
     state.stores.push({ id: uid(), ...parsed, tier, visits: 0, favorite: 3, lastVisitAt: null, areas: [...addAreas] });
+    track('store_add');
     save();
     nameInput.value = '';
     budgetInput.value = '';
@@ -913,6 +918,7 @@
     let list = candidates();
     if(excludeId) list = list.filter(s => s.id !== excludeId);   // 引き直しでは直前の店を除く
     if(list.length === 0 || phase !== 'idle') return;
+    track(excludeId ? 'reroll' : 'spin');
     result = null;
     shakeText = SHAKE_TEXTS[Math.floor(Math.random() * SHAKE_TEXTS.length)];
     phase = 'drawing';
@@ -1003,6 +1009,7 @@
 
   function confirmVisit(){
     if(!result) return;
+    track('visit');
     const tier = result.tier;
     state.visitCounter += 1;
     state.stores = state.stores.map(s => s.id === result.id ? {...s, visits: s.visits+1, lastVisitAt: state.visitCounter, skips: 0} : s);
@@ -1071,9 +1078,31 @@
     renderMachine();
   }
 
+  /* ---- 匿名の利用統計（どの機能が何回使われたかだけ。お店・位置・メールは送らない） ---- */
+  const STATS_OFF_KEY = 'meshi-analytics-off';
+  const DEVICE_KEY = 'meshi-did';
+  function statsOn(){ try{ return localStorage.getItem(STATS_OFF_KEY) !== '1'; }catch(e){ return true; } }
+  function setStats(on){
+    try{ if(on) localStorage.removeItem(STATS_OFF_KEY); else localStorage.setItem(STATS_OFF_KEY, '1'); }catch(e){}
+  }
+  function deviceId(){
+    try{
+      let d = localStorage.getItem(DEVICE_KEY);
+      if(!d){ d = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(DEVICE_KEY, d); }
+      return d;
+    }catch(e){ return ''; }
+  }
+  function track(name){
+    try{
+      if(!statsOn() || !/^https?:$/.test(location.protocol) || ['localhost','127.0.0.1'].includes(location.hostname)) return;
+      fetch(API_BASE + '/event', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name, did: deviceId() }), keepalive: true }).catch(() => {});
+    }catch(e){}
+  }
+
   const TABS = ['home','stores','log','settings'];
   function showTab(name){
     if(!TABS.includes(name)) name = 'home';
+    if(name !== 'home') track('tab_' + name);
     TABS.forEach(t => document.getElementById('tab-' + t).classList.toggle('active', t === name));
     document.querySelectorAll('#tabBar .tab-btn').forEach(b => {
       const on = b.dataset.tab === name;
@@ -1147,7 +1176,7 @@
             ${list.some(s => s.id !== result.id) ? `<button class="btn-reroll tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
           </div>
           <div class="reveal-links">
-            <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer">🧭 ここへのルート</a>
+            <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ここへのルート</a>
             <button class="btn-route tappable" onclick="shareResult(this)">📤 シェア</button>
             ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
           </div>
@@ -1249,7 +1278,7 @@
         <div class="store-row-top">
           <span class="name">${esc(s.name)}</span>
           <div class="store-row-actions">
-            <a class="icon-btn map tappable" href="${esc(routeUrl(s))}" target="_blank" rel="noopener noreferrer" aria-label="ルートを検索">🧭</a>
+            <a class="icon-btn map tappable" href="${esc(routeUrl(s))}" target="_blank" rel="noopener noreferrer" aria-label="ルートを検索" onclick="track('route_click')">🧭</a>
             <button class="icon-btn edit tappable" onclick="startEdit('${s.id}')">✏️</button>
             <button class="icon-btn del tappable" onclick="removeStore('${s.id}')">🗑</button>
           </div>
@@ -1381,6 +1410,7 @@
 
   function closeReport(){ const el = document.getElementById('reportSheet'); if(el) el.remove(); }
   function openReport(){
+    track('report_open');
     reportKey = monthKey(new Date());
     renderReport();
   }
@@ -1440,6 +1470,7 @@
   /* ---- データのバックアップ（ファイルに書き出す／読み込む） ---- */
   const BACKUP_MAX_BYTES = 5 * 1024 * 1024;
   async function exportData(){
+    track('backup_export');
     const payload = { app: 'meshi', version: 1, exportedAt: new Date().toISOString(), data: state };
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     const d = new Date();
@@ -1504,6 +1535,7 @@
       showToast('読み込めませんでした。バックアップのファイルを選んでください'); return;
     }
     const incoming = sanitizeImport(obj.data);
+    track('backup_import');
     const beforeStores = state.stores.length, beforeHist = state.history.length;
     state = mergeStates(state, incoming);
     state.areas = normAreas(state.areas);
@@ -1514,6 +1546,7 @@
   }
 
   async function shareResult(btn){
+    track('share_result');
     if(!result) return;
     if(btn) btn.disabled = true;
     try{
@@ -1576,6 +1609,7 @@
 
   // 画像（1080×1350）を作って、共有シートか、ダウンロードで渡す
   async function saveReportImage(){
+    track('report_save');
     const btn = document.getElementById('reportSaveBtn');
     if(btn) btn.disabled = true;
     try{
@@ -1852,6 +1886,7 @@
   }
   function setScene(a){
     activeArea = (a && a !== activeArea) ? a : null;
+    if(activeArea) track('scene_set');
     try{ if(activeArea) localStorage.setItem(AREA_KEY, activeArea); else localStorage.removeItem(AREA_KEY); }catch(e){}
     addAreas = new Set(newStoreAreas());
     haptic();
@@ -1962,6 +1997,7 @@
   const nearbyMsg = (title, text, extra) => `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="sheet-actions">${extra || ''}<button class="text tappable" onclick="closeNearby()">閉じる</button></div>`;
 
   async function openNearby(){
+    track('nearby_open');
     if(!session){
       showToast('近くのお店を探すには、ログインが必要です');
       showTab('settings');
@@ -2019,6 +2055,7 @@
     if(!canAddStore()){ closeNearby(); openSlotsSheet(); return; }
     if(!state.genres.includes(p.genre)) state.genres.push(p.genre);
     state.stores.push({ id: uid(), name: p.name, addr: p.address || '', placeId: p.id || '', budget: null, genre: p.genre, tier: classifyTier(null), visits: 0, favorite: 3, lastVisitAt: null, areas: newStoreAreas() });
+    track('nearby_add');
     save();
     haptic();
     refreshGenreSelectOptions();
@@ -2178,6 +2215,7 @@
       if(!r.ok) throw new Error('auth ' + r.status);
       const body = await r.json();
       session = { token: body.token, user: body.user };
+      track('login_success');
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       try{ localStorage.removeItem(SYNC_META_KEY); }catch(e){}   // 初回は必ず統合する
       markDirty();
@@ -2198,6 +2236,7 @@
 
   function closeSlotsSheet(){ const el = document.getElementById('slotsSheet'); if(el) el.remove(); }
   function openSlotsSheet(){
+    track('slots_open');
     closeSlotsSheet();
     const back = document.createElement('div');
     back.className = 'sheet-backdrop';
@@ -2237,6 +2276,7 @@
     if(panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   async function buySlots(units, btn){
+    track('checkout_slots');
     if(btn) btn.disabled = true;
     try{
       const r = await api('/billing/slots-checkout', { method: 'POST', body: JSON.stringify({ units }) });
@@ -2291,6 +2331,7 @@
   }
 
   async function startCheckout(plan, btn){
+    track('checkout_pro');
     if(btn) btn.disabled = true;
     try{
       const r = await api('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) });
@@ -2387,6 +2428,8 @@
   }
 
   initAccount();
+  document.getElementById('statsChk').checked = statsOn();
+  track('app_open');
 </script>
 </body>
 </html>

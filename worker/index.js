@@ -7,6 +7,7 @@
 // GET  /billing/status   (Bearer)                       -> { enabled, slotsEnabled, extraSlots, pro, status, cancelAtPeriodEnd, periodEnd }
 // POST /billing/slots-checkout (Bearer) { units:1|3|5 } -> { url }   （登録枠 +10件×units の買い切り）
 // POST /stripe/webhook   (Stripe signature)
+// POST /event        { name, did }              -> 204   （匿名の利用統計。お店・位置・メールは受け取らない）
 // POST /nearby       (Bearer) { lat, lng }     -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
 
 const MAX_BODY = 1024 * 1024; // 1MB
@@ -261,6 +262,34 @@ async function applyStripeEvent(env, event) {
 // Pro の価格はサーバーで固定し、決済のたびに price_data で渡す（Stripe 側に価格を事前作成しなくてよい）
 const PRO_PLANS = { monthly: { yen: 200, interval: 'month' }, yearly: { yen: 1980, interval: 'year' } };
 
+// ---- 匿名の利用統計 ----
+// 保存するのは「日ごと・イベント名ごとの回数」と「その日に使った端末の数」だけ。
+// 端末の識別子は、その日限りの値に変換して数える（日をまたいで同じ端末を追跡しない）。
+const EVENT_NAMES = new Set([
+  'app_open', 'spin', 'reroll', 'visit', 'store_add', 'nearby_open', 'nearby_add', 'route_click', 'share_result',
+  'scene_set', 'tab_stores', 'tab_log', 'tab_settings', 'report_open', 'report_save', 'backup_export', 'backup_import',
+  'feedback_open', 'login_success', 'slots_open', 'checkout_pro', 'checkout_slots',
+]);
+const ACTIVE_CAP = 20000; // 1日に数える端末数の上限（大量の偽データでデータベースを膨らませない）
+const jstDay = (offsetDays = 0) => new Date(Date.now() + 9 * 3600e3 + offsetDays * 86400e3).toISOString().slice(0, 10);
+async function sha256hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', enc.encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function recordEvent(env, name, did) {
+  const day = jstDay();
+  await env.DB.prepare('INSERT INTO event_counts (day, name, count) VALUES (?, ?, 1) ON CONFLICT(day, name) DO UPDATE SET count = count + 1').bind(day, name).run();
+  if (!did) return;
+  const cur = await env.DB.prepare("SELECT count FROM event_counts WHERE day = ? AND name = '_active'").bind(day).first();
+  if (cur && cur.count >= ACTIVE_CAP) return;
+  const h = (await sha256hex(did + '|' + day + '|' + env.SESSION_SECRET)).slice(0, 32);
+  const r = await env.DB.prepare('INSERT OR IGNORE INTO active_devices (day, h) VALUES (?, ?)').bind(day, h).run();
+  if (r.meta.changes === 1) {
+    await env.DB.prepare("INSERT INTO event_counts (day, name, count) VALUES (?, '_active', 1) ON CONFLICT(day, name) DO UPDATE SET count = count + 1").bind(day).run();
+  }
+  if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM active_devices WHERE day < ?').bind(jstDay(-35)).run();
+}
+
 async function readJson(request) {
   const text = await request.text();
   if (text.length > MAX_BODY) throw Object.assign(new Error('too large'), { status: 413 });
@@ -311,6 +340,17 @@ export default {
           const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
           return json({ error: 'conflict', data: row && row.data ? JSON.parse(row.data) : null, version: row ? row.version : 0 }, 409, cors);
         }
+      }
+
+      if (url.pathname === '/event' && request.method === 'POST') {
+        const raw = await request.text();
+        if (raw.length > 512) return json({ error: 'too_large' }, 413, cors);
+        let b;
+        try { b = JSON.parse(raw); } catch { return json({ error: 'bad_request' }, 400, cors); }
+        if (!b || typeof b.name !== 'string' || !EVENT_NAMES.has(b.name)) return json({ error: 'bad_request' }, 400, cors);
+        const did = typeof b.did === 'string' && /^[0-9a-f]{8,64}$/.test(b.did) ? b.did : '';
+        try { await recordEvent(env, b.name, did); } catch { /* 統計の失敗はアプリに影響させない */ }
+        return new Response(null, { status: 204, headers: cors });
       }
 
       if (url.pathname === '/stripe/webhook' && request.method === 'POST') {

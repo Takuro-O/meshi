@@ -34,3 +34,16 @@ CREATE TABLE IF NOT EXISTS slot_purchases (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_slot_purchases_sub ON slot_purchases(sub);
+
+-- 匿名の利用統計（日ごと・イベントごとの回数と、その日に使った端末の数）
+CREATE TABLE IF NOT EXISTS event_counts (
+  day TEXT NOT NULL,
+  name TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, name)
+);
+CREATE TABLE IF NOT EXISTS active_devices (
+  day TEXT NOT NULL,
+  h TEXT NOT NULL,
+  PRIMARY KEY (day, h)
+);
