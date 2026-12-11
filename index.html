@@ -1656,7 +1656,7 @@
     if(!proUiOn()){ el.style.display = 'none'; return; }
     el.style.display = '';
     const n = state.stores.length, lim = slotLimit();
-    el.innerHTML = `登録 ${n} / ${lim} 件` + (n >= lim ? '<button class="tappable" onclick="openSlotsSheet()">枠を追加</button>' : '');
+    el.innerHTML = `登録 ${n} / ${lim} 件` + '<button class="tappable" onclick="openSlotsSheet()">枠を追加</button>';
   }
 
   function renderAll(){
