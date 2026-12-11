@@ -4,7 +4,8 @@
 // PUT  /data         (Bearer) { data, baseVersion } -> { version } | 409 { data, version }
 // POST /billing/checkout (Bearer) { plan:'monthly'|'yearly' } -> { url }
 // POST /billing/portal   (Bearer)                       -> { url }
-// GET  /billing/status   (Bearer)                       -> { enabled, pro, status, cancelAtPeriodEnd, periodEnd }
+// GET  /billing/status   (Bearer)                       -> { enabled, slotsEnabled, extraSlots, pro, status, cancelAtPeriodEnd, periodEnd }
+// POST /billing/slots-checkout (Bearer) { units:1..10 } -> { url }   （登録枠 +10件×units の買い切り）
 // POST /stripe/webhook   (Stripe signature)
 // POST /nearby       (Bearer) { lat, lng }     -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
 
@@ -191,12 +192,35 @@ async function getSubscriptionRow(env, sub) {
   return env.DB.prepare('SELECT * FROM subscriptions WHERE sub = ?').bind(sub).first();
 }
 
+// ---- 登録枠の買い切り（10件=100円、数量はアプリ側で決めて固定） ----
+const SLOT_PACK_SIZE = 10;
+const SLOT_PACK_YEN = 100;
+const SLOT_MAX_UNITS = 10;   // 1回の購入で最大10パック=100件
+async function applySlotPurchase(env, session) {
+  const md = session.metadata || {};
+  if (md.kind !== 'slots' || session.payment_status !== 'paid') return;
+  const sub = session.client_reference_id || md.sub;
+  const units = Number(md.units);
+  if (!sub || !Number.isInteger(units) || units < 1 || units > SLOT_MAX_UNITS) return;
+  if (session.amount_total !== units * SLOT_PACK_YEN || session.currency !== 'jpy') return;   // 金額が合わないものは加算しない
+  const user = await env.DB.prepare('SELECT sub FROM users WHERE sub = ?').bind(sub).first();
+  if (!user) return;
+  // session.id が主キー＝同じ通知が何度届いても1回しか加算されない
+  await env.DB.prepare('INSERT OR IGNORE INTO slot_purchases (session_id, sub, units, created_at) VALUES (?, ?, ?, ?)')
+    .bind(session.id, sub, units, new Date().toISOString()).run();
+}
+async function getExtraSlots(env, sub) {
+  const r = await env.DB.prepare('SELECT COALESCE(SUM(units), 0) AS u FROM slot_purchases WHERE sub = ? AND refunded = 0').bind(sub).first();
+  return (r ? r.u : 0) * SLOT_PACK_SIZE;
+}
+
 // イベントから「誰が・どの契約が・いまの状態」を取り出して保存する（順序が前後しても壊れない作り）
 async function applyStripeEvent(env, event) {
   const obj = event.data && event.data.object;
   if (!obj) return;
   let sub, customer, subscriptionId, status, cancel = null, periodEnd = null;
   const isCheckout = event.type === 'checkout.session.completed';
+  if (isCheckout && obj.mode === 'payment') return applySlotPurchase(env, obj);
   if (isCheckout) {
     if (obj.mode !== 'subscription') return;
     sub = obj.client_reference_id; customer = obj.customer; subscriptionId = obj.subscription;
@@ -303,11 +327,40 @@ export default {
         const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
         const enabled = !!(env.STRIPE_SECRET_KEY && env.PRICE_MONTHLY && env.PRICE_YEARLY);
+        const slotsEnabled = !!(env.STRIPE_SECRET_KEY && env.PRICE_SLOTS);
         const row = await getSubscriptionRow(env, sub);
+
+        if (url.pathname === '/billing/slots-checkout' && request.method === 'POST') {
+          if (!slotsEnabled) return json({ error: 'not_configured' }, 503, cors);
+          const { units } = await readJson(request);
+          if (!Number.isInteger(units) || units < 1 || units > SLOT_MAX_UNITS) return json({ error: 'bad_request' }, 400, cors);
+          const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
+          const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
+          const params = {
+            mode: 'payment',
+            'line_items[0][price]': env.PRICE_SLOTS,
+            'line_items[0][quantity]': String(units),
+            client_reference_id: sub,
+            'metadata[kind]': 'slots',
+            'metadata[sub]': sub,
+            'metadata[units]': String(units),
+            success_url: appUrl + '?billing=slots_success',
+            cancel_url: appUrl + '?billing=cancel',
+            locale: 'ja',
+          };
+          if (row && row.customer_id) params.customer = row.customer_id;
+          else if (user && user.email) params.customer_email = user.email;
+          try {
+            const session = await stripeFetch(env, 'POST', '/v1/checkout/sessions', params);
+            return json({ url: session.url }, 200, cors);
+          } catch { return json({ error: 'upstream' }, 502, cors); }
+        }
 
         if (url.pathname === '/billing/status' && request.method === 'GET') {
           return json({
             enabled,
+            slotsEnabled,
+            extraSlots: await getExtraSlots(env, sub),
             pro: !!(row && isProStatus(row.status)),
             status: row ? row.status : null,
             cancelAtPeriodEnd: !!(row && row.cancel_at_period_end),

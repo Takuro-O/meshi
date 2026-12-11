@@ -25,3 +25,12 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_subscriptions_customer ON subscriptions(customer_id);
+
+CREATE TABLE IF NOT EXISTS slot_purchases (
+  session_id TEXT PRIMARY KEY,
+  sub TEXT NOT NULL,
+  units INTEGER NOT NULL,
+  refunded INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_slot_purchases_sub ON slot_purchases(sub);
