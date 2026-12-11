@@ -1337,6 +1337,7 @@
       try{ r = await api('/nearby', { method: 'POST', body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }) }); }
       catch(e){ openNearbySheet(nearbyMsg('通信できませんでした', '電波の良い場所で、もう一度お試しください。')); return; }
       if(r.status === 401){ openNearbySheet(nearbyMsg('ログインが切れました', 'もう一度ログインしてください。')); return; }
+      if(r.status === 429 && r.body && r.body.error === 'busy'){ openNearbySheet(nearbyMsg('いま混み合っています', 'この機能は、今月の利用が上限に達しました。来月またお試しください。')); return; }
       if(r.status === 429){ openNearbySheet(nearbyMsg('今月の回数を使い切りました', '近くのお店を探せるのは、月に15回までです。来月またお試しください。')); return; }
       if(r.status === 503){ openNearbySheet(nearbyMsg('準備中です', 'この機能はまだ使えません。もうしばらくお待ちください。')); return; }
       if(r.status !== 200 || !r.body){ openNearbySheet(nearbyMsg('探せませんでした', 'しばらくしてから、もう一度お試しください。（今回は回数に数えません）')); return; }

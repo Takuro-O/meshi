@@ -93,13 +93,24 @@ function genreOf(place) {
 }
 const monthKey = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7); // JSTの年月
 
-async function useNearbyQuota(env, sub) {
-  const limit = Number(env.NEARBY_MONTHLY_LIMIT) || 15;
-  const m = monthKey();
+const GLOBAL_SUB = '__global__';
+async function bumpQuota(env, sub, m, limit) {
   await env.DB.prepare('INSERT OR IGNORE INTO nearby_usage (sub, month, count) VALUES (?, ?, 0)').bind(sub, m).run();
   const r = await env.DB.prepare('UPDATE nearby_usage SET count = count + 1 WHERE sub = ? AND month = ? AND count < ?').bind(sub, m, limit).run();
+  return r.meta.changes === 1;
+}
+// 全員の合計（Googleの無料枠を超えないための上限）→ 1人あたりの順に確認する
+async function useNearbyQuota(env, sub) {
+  const limit = Number(env.NEARBY_MONTHLY_LIMIT) || 15;
+  const globalLimit = Number(env.NEARBY_GLOBAL_LIMIT) || 4000;
+  const m = monthKey();
+  if (!(await bumpQuota(env, GLOBAL_SUB, m, globalLimit))) return { ok: false, reason: 'busy', limit, month: m, count: 0 };
+  if (!(await bumpQuota(env, sub, m, limit))) {
+    await refundNearbyQuota(env, GLOBAL_SUB, m);
+    return { ok: false, reason: 'limit', limit, month: m, count: limit };
+  }
   const row = await env.DB.prepare('SELECT count FROM nearby_usage WHERE sub = ? AND month = ?').bind(sub, m).first();
-  return { ok: r.meta.changes === 1, limit, month: m, count: row ? row.count : 0 };
+  return { ok: true, limit, month: m, count: row ? row.count : 0 };
 }
 async function refundNearbyQuota(env, sub, month) {
   await env.DB.prepare('UPDATE nearby_usage SET count = MAX(0, count - 1) WHERE sub = ? AND month = ?').bind(sub, month).run();
@@ -200,12 +211,13 @@ export default {
           return json({ error: 'bad_request' }, 400, cors);
         }
         const q = await useNearbyQuota(env, sub);
-        if (!q.ok) return json({ error: 'limit', limit: q.limit, remaining: 0 }, 429, cors);
+        if (!q.ok) return json({ error: q.reason, limit: q.limit, remaining: 0 }, 429, cors);
         try {
           const places = await searchNearby(env, lat, lng);
           return json({ places, remaining: Math.max(0, q.limit - q.count) }, 200, cors);
         } catch {
           await refundNearbyQuota(env, sub, q.month);
+          await refundNearbyQuota(env, GLOBAL_SUB, q.month);
           return json({ error: 'upstream' }, 502, cors);
         }
       }
