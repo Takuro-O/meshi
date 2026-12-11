@@ -107,7 +107,7 @@ async function bumpQuota(env, sub, m, limit) {
 // 全員の合計（Googleの無料枠を超えないための上限）→ 1人あたりの順に確認する
 async function useNearbyQuota(env, sub) {
   const limit = Number(env.NEARBY_MONTHLY_LIMIT) || 15;
-  const globalLimit = Number(env.NEARBY_GLOBAL_LIMIT) || 4000;
+  const globalLimit = Number(env.NEARBY_GLOBAL_LIMIT) || 900;
   const m = monthKey();
   if (!(await bumpQuota(env, GLOBAL_SUB, m, globalLimit))) return { ok: false, reason: 'busy', limit, month: m, count: 0 };
   if (!(await bumpQuota(env, sub, m, limit))) {
