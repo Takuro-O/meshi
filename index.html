@@ -387,7 +387,7 @@
         <input id="budgetInput" type="text" inputmode="numeric" class="numeric-input" placeholder="1人あたりの予算（円）">
         <button id="addBtn" class="add-btn tappable" onclick="addStore()" disabled>＋</button>
       </div>
-      <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝安め ／ 2,000円以上＝高め ／ その間＝普通</p>
+      <p class="budget-hint">予算は大人1人あたり。空欄でもOK。目安：800円以下＝お手軽 ／ 2,000円以上＝ご褒美 ／ その間＝普通</p>
     </div>
     </div>
   </section>
@@ -477,7 +477,7 @@
           <button class="account-btn tappable" onclick="saveGoal()">保存</button>
           <button class="account-btn tappable" id="goalClearBtn" onclick="clearGoal()">解除</button>
         </div>
-        <p class="budget-hint">予算を決めておくと、使いすぎそうなときは高めの店を出にくくします。</p>
+        <p class="budget-hint">予算を決めておくと、使いすぎそうなときはご褒美の店を出にくくします。</p>
       </div>
       <div class="settings-block">
         <h3>📍 場面（家・職場など）</h3>
@@ -528,8 +528,8 @@
         <li><b>★が多いお店ほど出やすい</b><br>登録店の★（1〜5）が、そのまま当たりやすさになります。</li>
         <li><b>「行った」が多いお店は少し出やすい</b><br>よく通うお店は、少しずつ出やすくなります。</li>
         <li><b>「引き直す」が続くお店は出にくい</b><br>引き直したお店は、少しずつ出にくくなります。お店一覧でタップすると元に戻せます。</li>
-        <li><b>行ったお店はしばらくお休み</b><br>同じお店・同じジャンル・高めのお店は、<span id="howCooldown"></span>回のあいだ続けて出ません。</li>
-        <li><b>予算ペースにあわせる</b><br>今月の予算を決めていると、使いすぎそうなときは高めの店を出にくく、安めの店を出やすくします。</li>
+        <li><b>行ったお店はしばらくお休み</b><br>同じお店・同じジャンル・ご褒美のお店は、<span id="howCooldown"></span>回のあいだ続けて出ません。</li>
+        <li><b>予算ペースにあわせる</b><br>今月の予算を決めていると、使いすぎそうなときはご褒美の店を出にくく、お手軽の店を出やすくします。</li>
         <li><b>場面で絞れる</b><br>お店に「家」「職場」などを付けておくと、おみくじの前に場面を選べます。付けていないお店は、どの場面でも出ます。</li>
         <li><b>価格帯の目安</b><br><span id="howTiers"></span></li>
       </ul>
@@ -556,7 +556,9 @@
   const AREA_KEY = 'meshi-area';   // いま選んでいる場面（この端末だけの設定）
   const normAreas = (a) => Array.isArray(a) ? [...new Set(a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()))].slice(0, AREA_MAX) : DEFAULT_AREAS.slice();
   const DEFAULT_GENRES = ['焼肉','ラーメン','うどん','牛丼','寿司','イタリアン','洋食','中華','和食','カフェ','カレー','焼き鳥','ハンバーガー','ファミレス','その他'];
-  const TIER_MARK = { '高め':'高', '普通':'並', '安め':'安' };
+  const TIER_MARK = { '高め':'褒', '普通':'並', '安め':'手' };
+  // 保存データのキーは「安め/普通/高め」のまま。画面に出す言い方だけ変える
+  const TIER_LABEL = { '安め':'お手軽', '普通':'普通', '高め':'ご褒美' };
   const TIER_LOW_MAX = 800;     // この金額以下は「安め」
   const TIER_HIGH_MIN = 2000;   // この金額以上は「高め」
 
@@ -946,7 +948,7 @@
   function whyText(store){
     const pace = budgetPace();
     if(pace.status === 'tight' || pace.status === 'over'){
-      if(store.tier === '安め') return '今月の予算ペースにあわせて、安めのお店が出やすくなっています';
+      if(store.tier === '安め') return '今月の予算ペースにあわせて、お手軽のお店が出やすくなっています';
     }
     if((store.favorite || 0) >= 4) return '★が高いので、出やすいお店です';
     if((store.visits || 0) >= 3) return 'よく行くお店なので、出やすくなっています';
@@ -998,7 +1000,7 @@
     panel.style.display = 'block';
     const counts = { '安め':0, '普通':0, '高め':0 };
     state.stores.filter(s => inScene(s) && isEligible(s) && !excludedGenres.has(s.genre)).forEach(s => { if(counts[s.tier] != null) counts[s.tier]++; });
-    const labels = { '安め':`安め（〜¥${TIER_LOW_MAX.toLocaleString()}）`, '普通':'普通', '高め':`高め（¥${TIER_HIGH_MIN.toLocaleString()}〜）` };
+    const labels = { '安め':`お手軽（〜¥${TIER_LOW_MAX.toLocaleString()}）`, '普通':'普通', '高め':`ご褒美（¥${TIER_HIGH_MIN.toLocaleString()}〜）` };
     document.getElementById('tierChips').innerHTML = ['安め','普通','高め'].map(t => `
       <button class="chip tappable${selectedTiers.has(t)?' excluded':''}" onclick="toggleTier('${t}')">
         <span class="box">${selectedTiers.has(t) ? '✓' : ''}</span>
@@ -1270,7 +1272,7 @@
       }else if(genreLeft > 0){
         cooldownHtml = `<span class="cooldown-tag">同じジャンルが続かないよう、あと${genreLeft}回は出ません</span>`;
       }else if(tierLeft > 0){
-        cooldownHtml = `<span class="cooldown-tag">高めが続かないよう、あと${tierLeft}回は出ません</span>`;
+        cooldownHtml = `<span class="cooldown-tag">ご褒美が続かないよう、あと${tierLeft}回は出ません</span>`;
       }
 
       return `
@@ -1690,7 +1692,7 @@
     const unknown = mh.filter(h => !(histAmount(h) > 0)).length;
     mh.forEach(h => { if(counts[h.tier] != null) counts[h.tier]++; });
     tierEl.innerHTML = Object.keys(counts).map(tier => `
-      <span class="tier-breakdown-item"><span class="tier-dot ${tier}"></span>${tier} ${counts[tier]}回</span>
+      <span class="tier-breakdown-item"><span class="tier-dot ${tier}"></span>${TIER_LABEL[tier] || tier} ${counts[tier]}回</span>
     `).join('') + (unknown ? `<span class="tier-breakdown-item" style="color:var(--c-sub)">金額なし ${unknown}回</span>` : '');
   }
 
@@ -1781,10 +1783,10 @@
       ? `残り ¥${pace.remaining.toLocaleString()}`
       : `¥${Math.abs(pace.remaining).toLocaleString()} オーバー`;
     const notes = {
-      relaxed: 'ペースは余裕あり。高めの店も少し出やすくしています。',
+      relaxed: 'ペースは余裕あり。ご褒美の店も少し出やすくしています。',
       ok: 'ペースは順調です。',
-      tight: 'ペースが速めです。高めの店を出にくくしています。',
-      over: '今月の予算を超えました。安めの店を優先して出しています。',
+      tight: 'ペースが速めです。ご褒美の店を出にくくしています。',
+      over: '今月の予算を超えました。お手軽の店を優先して出しています。',
     };
     box.innerHTML = `
       <div class="goal-head"><span>🎯 今月の予算 ¥${goal.toLocaleString()}</span><button class="account-btn tappable" onclick="openSettings()">変更</button></div>
@@ -1827,7 +1829,7 @@
   function renderHow(){
     const c = document.getElementById('howCooldown'), t = document.getElementById('howTiers');
     if(c) c.textContent = COOLDOWN;
-    if(t) t.textContent = `1人あたり ¥${TIER_LOW_MAX.toLocaleString()} 以下は「安め」、¥${TIER_HIGH_MIN.toLocaleString()} 以上は「高め」、その間は「普通」です。`;
+    if(t) t.textContent = `1人あたり ¥${TIER_LOW_MAX.toLocaleString()} 以下は「お手軽」、¥${TIER_HIGH_MIN.toLocaleString()} 以上は「ご褒美」、その間は「普通」です。`;
   }
   function closeAcc(bodyId, iconId){
     document.getElementById(bodyId).style.display = 'none';
