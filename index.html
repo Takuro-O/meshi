@@ -45,7 +45,7 @@
     min-height:100dvh;
   }
   .mg-display{font-family:'Zen Maru Gothic',sans-serif;}
-  #app{max-width:430px;margin:0 auto;min-height:100dvh;padding:32px 16px 48px;display:flex;flex-direction:column;gap:20px;}
+  #app{max-width:430px;margin:0 auto;min-height:100dvh;padding:32px 16px calc(96px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:20px;}
   button{font-family:inherit;cursor:pointer;touch-action:manipulation;border:none;background:none;color:inherit;}
   input{font-family:inherit;font-size:16px;color:var(--c-ink);}
   input::placeholder{color:var(--c-sub);}
@@ -115,7 +115,7 @@
   .settings-block h3{margin:0;font-size:13px;font-weight:700;color:var(--c-ink);}
   .settings-goal{display:flex;gap:8px;}
   .settings-goal input{flex:1;min-width:0;}
-  .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:999px;background:var(--c-ink);color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:mg-fade-up .25s ease-out;}
+  .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:999px;background:var(--c-ink);color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:mg-fade-up .25s ease-out;}
   .toast button{color:#FFD9A0;font-weight:700;font-size:14px;white-space:nowrap;padding:2px 4px;}
   .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;}
   .sheet{width:100%;max-width:520px;background:var(--c-surface);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mg-fade-up .25s ease-out;}
@@ -306,12 +306,23 @@
   .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
   .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
+  .tab-page{display:none;flex-direction:column;gap:20px;}
+  .tab-page.active{display:flex;}
+  .tab-title{font-size:22px;font-weight:900;color:var(--c-ink);padding:4px 2px 0;}
+  .tab-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;background:rgba(251,249,244,.96);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--c-line);padding-bottom:env(safe-area-inset-bottom);}
+  .tab-btn{flex:1;max-width:108px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:var(--c-sub);}
+  .tab-btn .ti{font-size:21px;line-height:1;filter:grayscale(1);opacity:.7;}
+  .tab-btn.active{color:var(--c-red);}
+  .tab-btn.active .ti{filter:none;opacity:1;}
+  #addBody,#listBody,#histBody{max-height:none;}
+  .account-note a{color:var(--c-red);}
   .legal-links{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;padding:20px 16px calc(28px + env(safe-area-inset-bottom));font-size:.8rem}
   .legal-links a{color:var(--c-sub);text-decoration:underline;padding:6px 0}
 </style>
 </head>
 <body>
 <div id="app">
+<div class="tab-page active" id="tab-home">
   <header>
     <h1 class="mg-display">🍡 今日のメシくじ</h1>
     <p>今日はどこ行く？おみくじで決めよう</p>
@@ -327,13 +338,6 @@
     <div id="sceneRow" class="scene-row" style="display:none;"></div>
     <button id="spinBtn" class="spin-btn tappable" onclick="spin()" disabled>おみくじを引く</button>
   </div>
-
-  <section class="panel" id="monthPanel">
-    <div class="section-title">📅 今月の外食</div>
-    <div id="monthStats" class="month-stats"></div>
-    <div id="tierBreakdown" class="tier-breakdown"></div>
-    <div id="goalBox" class="goal-box"></div>
-  </section>
 
   <section class="panel" style="padding:0;display:none;" id="filterPanel">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('filterBody','filterIcon')">
@@ -354,7 +358,10 @@
   </section>
     </div>
   </section>
+</div>
 
+<div class="tab-page" id="tab-stores">
+  <h2 class="tab-title mg-display">🍴 お店</h2>
   <section class="panel" style="padding:0;" id="addPanel">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('addBody','addIcon')">
       <span>➕ お店を登録</span>
@@ -382,17 +389,27 @@
   <section class="panel" style="padding:0;">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('listBody','listIcon')">
       <span id="listTitle">登録店一覧（0）</span>
-      <span id="listIcon" class="accordion-icon">▼</span>
+      <span id="listIcon" class="accordion-icon" style="transform:rotate(180deg)">▼</span>
     </button>
-    <div id="listBody" class="accordion-body" style="display:none;"></div>
+    <div id="listBody" class="accordion-body" style="display:flex;"></div>
+  </section>
+</div>
+
+<div class="tab-page" id="tab-log">
+  <h2 class="tab-title mg-display">📅 記録</h2>
+  <section class="panel" id="monthPanel">
+    <div class="section-title">📅 今月の外食</div>
+    <div id="monthStats" class="month-stats"></div>
+    <div id="tierBreakdown" class="tier-breakdown"></div>
+    <div id="goalBox" class="goal-box"></div>
   </section>
 
   <section class="panel" style="padding:0;">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('histBody','histIcon')">
       <span>🕘 行った記録</span>
-      <span id="histIcon" class="accordion-icon">▼</span>
+      <span id="histIcon" class="accordion-icon" style="transform:rotate(180deg)">▼</span>
     </button>
-    <div id="histBody" class="accordion-body" style="display:none;"></div>
+    <div id="histBody" class="accordion-body" style="display:flex;"></div>
   </section>
 
   <section class="panel" style="padding:0;" id="reportPanel">
@@ -401,13 +418,40 @@
       <span class="accordion-icon" style="transform:rotate(-90deg)">▼</span>
     </button>
   </section>
+</div>
+
+<div class="tab-page" id="tab-settings">
+  <h2 class="tab-title mg-display">⚙️ 設定</h2>
+  <section class="panel" id="accountPanel" style="padding:0;display:none;">
+    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('accountBody','accountIcon');renderGoogleButton()">
+      <span id="accountTitle">☁️ ログインして他の端末とデータを共有</span>
+      <span id="accountIcon" class="accordion-icon">▼</span>
+    </button>
+    <div id="accountBody" class="accordion-body" style="display:none;">
+    <div id="accountLoggedOut">
+      <div id="googleBtn"></div>
+      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。詳しくは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
+    </div>
+    <div id="accountLoggedIn" style="display:none;">
+      <div class="account-row">
+        <span class="account-info"><b id="accountName"></b><br><span id="accountEmail"></span></span>
+        <span>
+          <button class="account-btn tappable" onclick="syncNow()">今すぐ同期</button>
+          <button class="account-btn tappable" onclick="logout()">ログアウト</button>
+        </span>
+      </div>
+      <div id="syncStatus" class="sync-status"></div>
+      <div id="proBox" class="pro-box" style="display:none;"></div>
+    </div>
+    </div>
+  </section>
 
   <section class="panel" style="padding:0;" id="settingsPanel">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('settingsBody','settingsIcon')">
       <span>⚙️ 設定（家族・予算・ジャンル）</span>
-      <span id="settingsIcon" class="accordion-icon">▼</span>
+      <span id="settingsIcon" class="accordion-icon" style="transform:rotate(180deg)">▼</span>
     </button>
-    <div id="settingsBody" class="accordion-body settings-body" style="display:none;">
+    <div id="settingsBody" class="accordion-body settings-body" style="display:flex;">
       <div class="settings-block">
         <h3>👨‍👩‍👧 家族の人数</h3>
         <div class="household-row">
@@ -468,35 +512,19 @@
       </ul>
     </div>
   </section>
-
-  <section class="panel" id="accountPanel" style="padding:0;display:none;">
-    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('accountBody','accountIcon');renderGoogleButton()">
-      <span id="accountTitle">☁️ ログインして他の端末とデータを共有</span>
-      <span id="accountIcon" class="accordion-icon">▼</span>
-    </button>
-    <div id="accountBody" class="accordion-body" style="display:none;">
-    <div id="accountLoggedOut">
-      <div id="googleBtn"></div>
-      <p class="account-note">ログインすると、スマホとPCなど複数の端末でデータを共有できます。ログインしなくても、これまで通りこの端末だけで使えます。<br>保存するのは、Googleアカウントのメールアドレス・名前と、登録したお店や記録のデータです。<br>「近くのお店を探す」では、検索のために現在地をGoogleのサービスへ送りますが、当アプリは現在地を保存しません。お支払いはStripeが扱い、カード番号は当アプリに残りません。詳しくは<a href="privacy.html">プライバシーポリシー</a>をご覧ください。</p>
-    </div>
-    <div id="accountLoggedIn" style="display:none;">
-      <div class="account-row">
-        <span class="account-info"><b id="accountName"></b><br><span id="accountEmail"></span></span>
-        <span>
-          <button class="account-btn tappable" onclick="syncNow()">今すぐ同期</button>
-          <button class="account-btn tappable" onclick="logout()">ログアウト</button>
-        </span>
-      </div>
-      <div id="syncStatus" class="sync-status"></div>
-      <div id="proBox" class="pro-box" style="display:none;"></div>
-    </div>
-    </div>
-  </section>
+<footer class="legal-links"><a href="privacy.html">プライバシーポリシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特定商取引法に基づく表示</a></footer>
+</div>
 
   <p id="saveError" class="save-error" style="display:none;">保存に失敗しました。ブラウザの空き容量を確認してください。</p>
 </div>
+<nav class="tab-bar" id="tabBar" aria-label="メニュー">
+  <button class="tab-btn tappable active" data-tab="home" onclick="showTab('home')"><span class="ti">🏠</span><span>ホーム</span></button>
+  <button class="tab-btn tappable" data-tab="stores" onclick="showTab('stores')"><span class="ti">🍴</span><span>お店</span></button>
+  <button class="tab-btn tappable" data-tab="log" onclick="showTab('log')"><span class="ti">📅</span><span>記録</span></button>
+  <button class="tab-btn tappable" data-tab="settings" onclick="showTab('settings')"><span class="ti">⚙️</span><span>設定</span></button>
+</nav>
+</div>
 
-<footer class="legal-links"><a href="privacy.html">プライバシーポリシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特定商取引法に基づく表示</a></footer>
 
 <script>
   const STORAGE_KEY = 'meshi-gacha-data';
@@ -929,7 +957,6 @@
     save();
     haptic();
     refreshGenreSelectOptions();
-    closeAcc('addBody','addIcon');
     renderAll();
   }
 
@@ -1024,6 +1051,18 @@
     renderMachine();
   }
 
+  const TABS = ['home','stores','log','settings'];
+  function showTab(name){
+    if(!TABS.includes(name)) name = 'home';
+    TABS.forEach(t => document.getElementById('tab-' + t).classList.toggle('active', t === name));
+    document.querySelectorAll('#tabBar .tab-btn').forEach(b => {
+      const on = b.dataset.tab === name;
+      b.classList.toggle('active', on);
+      if(on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+
   function toggleAcc(bodyId, iconId){
     const body = document.getElementById(bodyId);
     const icon = document.getElementById(iconId);
@@ -1103,7 +1142,7 @@
         msg = '行きたいお店を登録すると、おみくじで今日の一軒を決めます';
       }
       const sampleBtn = state.stores.length === 0
-        ? `<button class="btn-sample tappable" onclick="addSamples()">サンプルのお店を入れてみる</button>` : '';
+        ? `<button class="btn-sample tappable" onclick="showTab('stores')">お店を登録する</button><button class="btn-sample tappable" onclick="addSamples()">サンプルのお店を入れてみる</button>` : '';
       resultArea.innerHTML = `<span class="status-text">${msg}</span>${sampleBtn}`;
     }
 
@@ -1577,6 +1616,7 @@
     const el = document.getElementById('nudge');
     if(el) el.remove();
     if(goLogin){
+      showTab('settings');
       const panel = document.getElementById('accountPanel');
       if(document.getElementById('accountBody').style.display === 'none') toggleAcc('accountBody','accountIcon');
       renderGoogleButton();
@@ -1585,6 +1625,7 @@
   }
 
   function openSettings(){
+    showTab('settings');
     const body = document.getElementById('settingsBody');
     body.style.display = 'flex';
     document.getElementById('settingsIcon').style.transform = 'rotate(180deg)';
@@ -1770,7 +1811,7 @@
     renderAddAreaPick();
     renderAreaSettings();
     renderSlotInfo();
-    if(!addPanelInit){ addPanelInit = true; if(state.stores.length > 0) closeAcc('addBody','addIcon'); }
+    addPanelInit = true;
     renderFilterPanel();
     renderHow();
     renderMachine();
@@ -1827,6 +1868,7 @@
   async function openNearby(){
     if(!session){
       showToast('近くのお店を探すには、ログインが必要です');
+      showTab('settings');
       const body = document.getElementById('accountBody');
       if(body && body.style.display === 'none') toggleAcc('accountBody','accountIcon');
       renderGoogleButton();
@@ -2091,6 +2133,7 @@
     document.body.appendChild(back);
   }
   function openAccountPanel(){
+    showTab('settings');
     const body = document.getElementById('accountBody');
     if(body && body.style.display === 'none') toggleAcc('accountBody','accountIcon');
     renderGoogleButton();
