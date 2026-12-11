@@ -1050,6 +1050,7 @@
           </div>
           <div class="reveal-links">
             <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer">🧭 ここへのルート</a>
+            <button class="btn-route tappable" onclick="shareResult(this)">📤 シェア</button>
             ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
           </div>
         </div>`;
@@ -1319,6 +1320,84 @@
     el.firstElementChild.scrollTop = keepScroll;
   }
 
+  // 画像を、共有シート（スマホ）か、ダウンロード（PCなど）で渡す
+  async function shareOrSaveImage(blob, fname, title, text){
+    const file = new File([blob], fname, { type: 'image/png' });
+    if(navigator.canShare && navigator.canShare({ files: [file] })){
+      try{ await navigator.share(text ? { files: [file], title, text } : { files: [file], title }); }
+      catch(e){ if(e && e.name !== 'AbortError') throw e; }
+    }else{
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      showToast('画像を保存しました');
+    }
+  }
+
+  // おみくじ結果の画像（1080×1350）。住所や現在地は入れない
+  const SHARE_URL = 'https://takuro-o.github.io/meshi/';
+  async function shareResult(btn){
+    if(!result) return;
+    if(btn) btn.disabled = true;
+    try{
+      const blob = await drawResultImage(result, resultPhrase);
+      await shareOrSaveImage(blob, 'meshi-kuji.png', '今日のメシくじ', `今日のメシくじは「${result.name}」でした！\n${SHARE_URL}`);
+    }catch(e){
+      showToast('画像を作れませんでした。もう一度お試しください');
+    }finally{
+      if(btn) btn.disabled = false;
+    }
+  }
+  async function drawResultImage(store, phrase){
+    try{ if(document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(res => setTimeout(res, 1500))]); }catch(e){}
+    const W = 1080, H = 1350, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    const FONT = "'Zen Maru Gothic','Noto Sans JP','Hiragino Sans',sans-serif";
+    const rr = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    // 日本語は1文字ずつ数えて折り返す。収まらなければ文字を小さくする
+    const wrap = (text, maxW) => { const lines = []; let cur = ''; for(const ch of String(text)){ if(g.measureText(cur + ch).width > maxW && cur){ lines.push(cur); cur = ch; } else cur += ch; } if(cur) lines.push(cur); return lines; };
+    const fitLine = (t, max) => { t = String(t); if(g.measureText(t).width <= max) return t; while(t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
+    g.fillStyle = '#FBF9F4'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#FFFFFF'; g.strokeStyle = '#E6E1D6'; g.lineWidth = 3;
+    rr(80, 90, W - 160, H - 180, 48); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#6B665A'; g.font = `700 40px ${FONT}`; g.fillText('今日のメシくじ', W / 2, 200);
+    // 判子
+    g.save(); g.translate(W - 230, 330); g.rotate(-0.12);
+    g.strokeStyle = '#C6432A'; g.lineWidth = 8; g.beginPath(); g.arc(0, 0, 72, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#C6432A'; g.font = `900 78px ${FONT}`; g.textBaseline = 'middle'; g.fillText(TIER_MARK[store.tier] || '並', 0, 6);
+    g.restore(); g.textBaseline = 'alphabetic';
+    g.fillStyle = '#C6432A';
+    let psize = 44;   // 運勢の一言は1行に収める（収まらなければ文字を小さくする）
+    for(;;){ g.font = `700 ${psize}px ${FONT}`; if(g.measureText(phrase || '今日の一軒').width <= 600 || psize <= 30) break; psize -= 2; }
+    g.fillText(fitLine(phrase || '今日の一軒', 600), W / 2 - 90, 380);
+    // 店名
+    let size = 130, lines;
+    for(;;){ g.font = `900 ${size}px ${FONT}`; lines = wrap(store.name, W - 280); if(lines.length <= 3 || size <= 60) break; size -= 8; }
+    if(lines.length > 3){ lines = lines.slice(0, 3); lines[2] = lines[2].slice(0, -1) + '…'; }
+    const lh = size * 1.25, blockH = lines.length * lh;
+    let y = 700 - blockH / 2 + size;
+    g.fillStyle = '#2B2B28';
+    lines.forEach((l, i) => g.fillText(l, W / 2, y + i * lh));
+    const bottom = y + (lines.length - 1) * lh;
+    // ジャンル
+    g.font = `700 38px ${FONT}`;
+    const gw = g.measureText(store.genre || '').width + 64;
+    rr(W / 2 - gw / 2, bottom + 50, gw, 70, 35); g.fillStyle = '#33475E'; g.fill();
+    g.fillStyle = '#FFFFFF'; g.fillText(store.genre || '', W / 2, bottom + 98);
+    if(store.budget){
+      g.fillStyle = '#6B665A'; g.font = `500 36px ${FONT}`;
+      g.fillText(`1人あたり ¥${store.budget.toLocaleString()}`, W / 2, bottom + 190);
+    }
+    g.fillStyle = '#6B665A'; g.font = `500 30px ${FONT}`;
+    g.fillText('迷ったら、おみくじで決めよう', W / 2, H - 200);
+    g.fillStyle = '#33475E'; g.font = `700 32px ${FONT}`;
+    g.fillText('takuro-o.github.io/meshi', W / 2, H - 150);
+    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/png'));
+  }
+
   // 画像（1080×1350）を作って、共有シートか、ダウンロードで渡す
   async function saveReportImage(){
     const btn = document.getElementById('reportSaveBtn');
@@ -1328,17 +1407,7 @@
       const r = monthReport(reportKey);
       const blob = await drawReportImage(r);
       const fname = `meshi-report-${reportKey.split('-')[0]}-${String(Number(reportKey.split('-')[1]) + 1).padStart(2, '0')}.png`;
-      const file = new File([blob], fname, { type: 'image/png' });
-      if(navigator.canShare && navigator.canShare({ files: [file] })){
-        try{ await navigator.share({ files: [file], title: `外食レポート ${monthLabel(reportKey)}` }); }
-        catch(e){ if(e && e.name !== 'AbortError') throw e; }
-      }else{
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob); a.download = fname;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        showToast('画像を保存しました');
-      }
+      await shareOrSaveImage(blob, fname, `外食レポート ${monthLabel(reportKey)}`);
     }catch(e){
       showToast('画像を作れませんでした。もう一度お試しください');
     }finally{
