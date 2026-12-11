@@ -306,6 +306,7 @@
   .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
   .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
+  .feedback-link{display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;font-weight:700;}
   .backup-row{display:flex;flex-wrap:wrap;gap:8px;}
   .backup-row .account-btn{flex:1;min-height:44px;}
   .tab-page{display:none;flex-direction:column;gap:20px;}
@@ -495,6 +496,12 @@
         <p id="genreSettingsMsg" class="genre-settings-msg" style="display:none;"></p>
       </div>
     </div>
+  </section>
+
+  <section class="panel" id="feedbackPanel">
+    <div class="section-title">💬 ご意見・ご要望</div>
+    <p class="budget-hint" style="margin:6px 0 12px;">使いにくいところ、あったらいいなと思う機能など、なんでも教えてください。メールアドレスの入力は、いりません。</p>
+    <a class="account-btn tappable feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSebRCnS40Ux1sOPWTJd1Fbl6xzfXm_T56f6bSz5yraW-2ao8A/viewform" target="_blank" rel="noopener noreferrer">フォームを開く</a>
   </section>
 
   <section class="panel" id="backupPanel">
