@@ -48,11 +48,11 @@ await pg.evaluate(()=>saveEdit(state.stores[3].id));
 ck('edit saves tags',JSON.stringify(await ev(()=>state.stores[3].areas))==='["職場"]');
 ck('list shows tag',(await pg.locator('#listBody .area-tag').count())>=4);
 // add / remove area
-await pg.evaluate(()=>{const b=document.getElementById('settingsBody');if(b.style.display==='none')toggleAcc('settingsBody','settingsIcon')});await pg.fill('#newAreaInput','出張先');await pg.evaluate(()=>addArea());
+await pg.evaluate(()=>{const b=document.getElementById('settingsBody');if(b.style.display==='none')toggleAcc('settingsBody','settingsIcon');document.querySelectorAll('#settingsBody .set-acc').forEach(d=>d.open=true)});await pg.fill('#newAreaInput','出張先');await pg.evaluate(()=>addArea());
 ck('add area',await ev(()=>state.areas.includes('出張先')));
-await pg.evaluate(()=>{const b=document.getElementById('settingsBody');if(b.style.display==='none')toggleAcc('settingsBody','settingsIcon')});await pg.fill('#newAreaInput','出張先');await pg.evaluate(()=>addArea());
+await pg.evaluate(()=>{const b=document.getElementById('settingsBody');if(b.style.display==='none')toggleAcc('settingsBody','settingsIcon');document.querySelectorAll('#settingsBody .set-acc').forEach(d=>d.open=true)});await pg.fill('#newAreaInput','出張先');await pg.evaluate(()=>addArea());
 ck('dup area rejected',await ev(()=>state.areas.filter(a=>a==='出張先').length)===1);
-for(let i=0;i<10;i++){await pg.evaluate(()=>{const b=document.getElementById('settingsBody');if(b.style.display==='none')toggleAcc('settingsBody','settingsIcon')});await pg.fill('#newAreaInput','場'+i);await pg.evaluate(()=>addArea());}
+for(let i=0;i<10;i++){await pg.evaluate(()=>{const b=document.getElementById('settingsBody');if(b.style.display==='none')toggleAcc('settingsBody','settingsIcon');document.querySelectorAll('#settingsBody .set-acc').forEach(d=>d.open=true)});await pg.fill('#newAreaInput','場'+i);await pg.evaluate(()=>addArea());}
 ck('max 8 areas',await ev(()=>state.areas.length)===8);
 await pg.evaluate(()=>removeArea('家'));
 ck('remove area strips tags',await ev(()=>state.stores.every(s=>!(s.areas||[]).includes('家'))));

@@ -111,6 +111,7 @@
   .goal-form input, .settings-goal input{width:100%;padding:12px;border-radius:12px;background:var(--c-paper);border:1px solid var(--c-line);outline:none;}
   .goal-link{align-self:flex-start;font-size:13px;font-weight:700;color:var(--c-indigo);padding:12px 0;min-height:44px;}
   .settings-body{max-height:none !important;overflow:visible !important;gap:18px !important;}
+  #settingsBody{gap:0 !important;padding:4px 16px !important;}
   .settings-block{display:flex;flex-direction:column;gap:8px;}
   .settings-block h3{margin:0;font-size:13px;font-weight:700;color:var(--c-ink);}
   .settings-goal{display:flex;gap:8px;}
@@ -312,6 +313,17 @@
   .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
   .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
+  .set-acc{border-top:1px solid var(--c-line);padding:0;}
+  .set-acc:first-child{border-top:0;}
+  .set-acc>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .set-acc>summary::-webkit-details-marker{display:none;}
+  .set-acc>summary::after{content:'▼';font-size:11px;color:var(--c-sub);transition:transform .2s;flex:none;}
+  .set-acc[open]>summary::after{transform:rotate(180deg);}
+  .set-acc-title{font-size:14px;font-weight:700;color:var(--c-ink);flex:none;}
+  .set-acc-sum{flex:1;min-width:0;text-align:right;font-size:12px;color:var(--c-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .set-acc[open]>summary .set-acc-sum{visibility:hidden;}
+  .set-acc-body{display:flex;flex-direction:column;gap:18px;padding:2px 0 14px;}
+  .stats-foot{justify-content:center;align-items:center;margin:12px 16px 0;}
   .stats-opt{display:flex;align-items:flex-start;gap:8px;margin-top:14px;font-size:12px;color:var(--c-sub);line-height:1.5;}
   .stats-opt input{margin-top:3px;width:18px;height:18px;flex:none;}
   .stats-opt a{color:var(--c-red);}
@@ -475,13 +487,12 @@
   </section>
 
   <section class="panel" style="padding:0;" id="settingsPanel">
-    <button class="accordion-btn mg-display tappable" onclick="toggleAcc('settingsBody','settingsIcon')">
-      <span>⚙️ 設定（家族・予算・ジャンル）</span>
-      <span id="settingsIcon" class="accordion-icon" style="transform:rotate(180deg)">▼</span>
-    </button>
     <div id="settingsBody" class="accordion-body settings-body" style="display:flex;">
+      <details class="set-acc">
+      <summary><span class="set-acc-title">👨‍👩‍👧 家族と予算</span><span class="set-acc-sum" id="sumFamily"></span></summary>
+      <div class="set-acc-body">
       <div class="settings-block">
-        <h3>👨‍👩‍👧 家族の人数</h3>
+        <h3>家族の人数</h3>
         <div class="household-row">
           <div class="stepper">大人
             <button class="tappable" onclick="changeParty('adults',-1)" aria-label="大人を減らす">−</button><b id="adultCount">1</b><button class="tappable" onclick="changeParty('adults',1)" aria-label="大人を増やす">＋</button>
@@ -493,7 +504,7 @@
         <p class="budget-hint" id="householdNote"></p>
       </div>
       <div class="settings-block">
-        <h3>🎯 今月の外食予算（家族の合計）</h3>
+        <h3>今月の外食予算（家族の合計）</h3>
         <div class="settings-goal">
           <input id="goalInput" type="text" inputmode="numeric" class="numeric-input" placeholder="例：30000（円）">
           <button class="account-btn tappable" onclick="saveGoal()">保存</button>
@@ -501,8 +512,12 @@
         </div>
         <p class="budget-hint">予算を決めておくと、使いすぎそうなときはご褒美の店を出にくくします。</p>
       </div>
+      </div>
+      </details>
+      <details class="set-acc">
+      <summary><span class="set-acc-title">📍 場面</span><span class="set-acc-sum" id="sumAreas"></span></summary>
+      <div class="set-acc-body">
       <div class="settings-block">
-        <h3>📍 場面（家・職場など）</h3>
         <p class="budget-hint" style="margin-top:0;">お店に場面を付けると、おみくじの前に「いまどこ？」で絞れます。場面を付けないお店は、どの場面でも出ます。</p>
         <div id="areaChips" class="genre-chip-list"></div>
         <div class="genre-add-row">
@@ -511,8 +526,12 @@
         </div>
         <p id="areaSettingsMsg" class="genre-settings-msg" style="display:none;"></p>
       </div>
+      </div>
+      </details>
+      <details class="set-acc">
+      <summary><span class="set-acc-title">🍴 ジャンル</span><span class="set-acc-sum" id="sumGenres"></span></summary>
+      <div class="set-acc-body">
       <div class="settings-block">
-        <h3>🍴 ジャンルの追加・削除</h3>
         <div id="genreChips" class="genre-chip-list"></div>
         <div class="genre-add-row">
           <input id="newGenreInput" type="text" placeholder="新しいジャンルを追加" maxlength="10">
@@ -520,6 +539,8 @@
         </div>
         <p id="genreSettingsMsg" class="genre-settings-msg" style="display:none;"></p>
       </div>
+      </div>
+      </details>
     </div>
   </section>
 
@@ -527,7 +548,6 @@
     <div class="section-title">💬 ご意見・ご要望</div>
     <p class="budget-hint" style="margin:6px 0 12px;">使いにくいところ、あったらいいなと思う機能など、なんでも教えてください。メールアドレスの入力は、いりません。</p>
     <a class="account-btn tappable feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSebRCnS40Ux1sOPWTJd1Fbl6xzfXm_T56f6bSz5yraW-2ao8A/viewform" target="_blank" rel="noopener noreferrer" onclick="track('feedback_open')">フォームを開く</a>
-    <label class="stats-opt"><input type="checkbox" id="statsChk" onchange="setStats(this.checked)"> 使い方の統計を送る（個人は特定されません。<a href="privacy.html">詳しく</a>）</label>
   </section>
 
   <section class="panel" id="backupPanel">
@@ -557,6 +577,7 @@
       </ul>
     </div>
   </section>
+<label class="stats-opt stats-foot"><input type="checkbox" id="statsChk" onchange="setStats(this.checked)"><span>使い方の統計を送る（個人は特定されません）</span></label>
 <footer class="legal-links"><a href="privacy.html">プライバシーポリシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特定商取引法に基づく表示</a></footer>
 </div>
 
@@ -743,6 +764,7 @@
   }
 
   function renderGenreSettings(){
+    updateSetSummaries();
     const chips = document.getElementById('genreChips');
     chips.innerHTML = state.genres.map(g => {
       const locked = g === 'その他';
@@ -1787,7 +1809,7 @@
     showTab('settings');
     const body = document.getElementById('settingsBody');
     body.style.display = 'flex';
-    document.getElementById('settingsIcon').style.transform = 'rotate(180deg)';
+    const fam = document.querySelector('#settingsBody .set-acc'); if(fam) fam.open = true;
     document.getElementById('settingsPanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -1835,6 +1857,14 @@
     renderAll();
   }
 
+  function updateSetSummaries(){
+    const set = (id, txt) => { const el = document.getElementById(id); if(el) el.textContent = txt; };
+    const h = normalizeHousehold(state.household);
+    set('sumFamily', `大人${h.adults}・子ども${h.children}／今月 ${state.monthlyBudget ? '¥' + state.monthlyBudget.toLocaleString() : '予算なし'}`);
+    set('sumAreas', state.areas.length ? state.areas.join('・') : 'なし');
+    set('sumGenres', `${state.genres.length}個`);
+  }
+
   function renderHousehold(){
     const h = normalizeHousehold(state.household);
     document.getElementById('adultCount').textContent = h.adults;
@@ -1843,6 +1873,7 @@
     document.getElementById('householdNote').textContent = f === 1
       ? '予算は大人1人あたりで登録します。人数を入れると、家族の合計金額で記録します（子どもは大人の半額）。'
       : `1人あたりの金額の ${f} 倍で計算します（子どもは大人の半額）。例：1人 ¥1,000 → 家族 ¥${partyTotal(1000).toLocaleString()}`;
+    updateSetSummaries();
   }
   function changeParty(kind, delta){
     const h = normalizeHousehold(state.household);
@@ -1938,6 +1969,7 @@
     document.getElementById('areaChips').innerHTML = state.areas.map(a =>
       `<span class="genre-chip">${esc(a)}<button class="tappable" onclick="removeArea('${jsArg(a)}')">×</button></span>`).join('')
       || '<span class="budget-hint" style="margin:0;">場面はまだありません</span>';
+    updateSetSummaries();
   }
   function addArea(){
     const input = document.getElementById('newAreaInput');
