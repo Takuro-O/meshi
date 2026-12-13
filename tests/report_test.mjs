@@ -76,7 +76,7 @@ await p.click('#reportSheet .sheet-actions .primary'); await p.waitForTimeout(30
 ck('lock CTA closes report and opens account', !(await p.$('#reportSheet')));
 // 5 offline with cached pro
 const ctxp = await page({flag:true, session:true, status:null});
-await ctxp.evaluate(()=>localStorage.setItem('meshi-pro-cache','1')); await ctxp.reload(); await ctxp.waitForTimeout(600);
+await ctxp.addInitScript(()=>localStorage.setItem('meshi-pro-cache','1')); await ctxp.reload(); await ctxp.waitForTimeout(800);
 await ctxp.click('#reportPanel button'); await ctxp.click('.report-nav button:first-child'); t = await txt(ctxp);
 ck('offline cached pro: past visible', t.includes('¥7,500'));
 // 6 empty state
