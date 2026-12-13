@@ -568,7 +568,7 @@
 
   <section class="panel" id="feedbackPanel">
     <div class="section-title">💬 ご意見・ご要望</div>
-    <p class="budget-hint" style="margin:6px 0 12px;">使いにくいところ、あったらいいなと思う機能など、なんでも教えてください。メールアドレスの入力は、いりません。</p>
+    <p class="budget-hint" style="margin:6px 0 12px;">使いにくいところ、あったらいいなと思う機能など、なんでも教えてください。</p>
     <a class="account-btn tappable feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSebRCnS40Ux1sOPWTJd1Fbl6xzfXm_T56f6bSz5yraW-2ao8A/viewform" target="_blank" rel="noopener noreferrer" onclick="track('feedback_open')">フォームを開く</a>
   </section>
 
@@ -2398,7 +2398,7 @@
         </div>`;
     }else if(billing && billing.slotsEnabled){
       inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
-        <p>枠を追加できます。買い切りで、期限はありません。表示の金額のみで、追加料金はありません。</p>
+        <p>枠を追加できます。買い切りで、期限はありません。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="buySlots(1,this)">+10件　100円</button>
           <button class="secondary tappable" onclick="buySlots(3,this)">+30件　300円</button>
@@ -2469,7 +2469,7 @@
         <button class="account-btn tappable" id="proPortalBtn" onclick="openPortal()">支払い・解約の管理</button>`;
     }else{
       box.innerHTML = `<h3>✨ Pro にする</h3>
-        <p>外食レポート（過去の月のふり返り・画像で保存）が使えて、お店の登録枠も +10件 増えます。いつでも解約できます。表示の金額のみで、追加料金はありません。</p>
+        <p>外食レポート（過去の月のふり返り・画像で保存）が使えて、お店の登録枠も +10件 増えます。いつでも解約できます。</p>
         <div class="pro-plans">
           <button class="tappable" onclick="startCheckout('monthly', this)">月額 200円<small>毎月</small></button>
           <button class="tappable" onclick="startCheckout('yearly', this)">年額 1,980円<small>約17%おトク</small></button>
