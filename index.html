@@ -151,6 +151,13 @@
   .budget-chip.active{background:var(--c-indigo);border-color:var(--c-indigo);color:#fff;}
   .budget-hint{font-size:11px;color:var(--c-sub);margin:0;line-height:1.5;}
   .reveal-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .reveal-hint{margin:2px 0 0;font-size:11px;color:var(--c-sub);text-align:center;}
+  .reveal-actions .btn-confirm{flex:1 1 100%;justify-content:center;padding:13px 18px;font-size:16px;}
+  .decided{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;animation:mg-fade-up .35s ease-out forwards;}
+  .decided-title{font-size:13px;font-weight:700;color:var(--c-indigo);}
+  .decided-name{font-size:20px;font-weight:900;color:var(--c-ink);overflow-wrap:anywhere;}
+  .decided-sub{font-size:12px;color:var(--c-sub);}
+  .decided-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
   .btn-route{display:flex;align-items:center;gap:4px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-indigo);text-decoration:none;}
   .btn-skip-link{padding:8px 10px;font-size:13px;color:var(--c-sub);background:transparent;text-decoration:underline;}
   .slot-info{margin:0;font-size:12px;color:var(--c-sub);text-align:center;}
@@ -686,6 +693,7 @@
   const selectedTiers = new Set();   // 空 = すべての価格帯
   let phase = 'idle'; // idle | drawing | revealed
   let result = null;
+  let decided = null;   // 「ここに決めた」直後の案内（ルートを開く・金額を直す）
   let editingId = null;
 
   function saveLocal(){
@@ -986,6 +994,7 @@
     if(excludeId) list = list.filter(s => s.id !== excludeId);   // 引き直しでは直前の店を除く
     if(list.length === 0 || phase !== 'idle') return;
     track(excludeId ? 'reroll' : 'spin');
+    decided = null;
     result = null;
     shakeText = SHAKE_TEXTS[Math.floor(Math.random() * SHAKE_TEXTS.length)];
     phase = 'drawing';
@@ -1117,10 +1126,9 @@
     renderAll();
     const total = visited.budget ? partyTotal(visited.budget) : 0;
     const pace = budgetPace();
-    let msg = '✔ いってらっしゃい！記録しました：' + visited.name + (total ? '（¥' + total.toLocaleString() + '）' : '');
-    if(pace.status !== 'none') msg += pace.remaining >= 0 ? ' ・今月の残り ¥' + pace.remaining.toLocaleString() : ' ・今月の予算を超えました';
+    decided = { name: visited.name, url: routeUrl(visited), total, histId, sub: '記録しました' + (total ? '（¥' + total.toLocaleString() + '）' : '') + (pace.status !== 'none' ? (pace.remaining >= 0 ? ' ・今月の残り ¥' + pace.remaining.toLocaleString() : ' ・今月の予算を超えました') : '') };
+    renderMachine();
     if(!total){ openAmountSheet(histId, true); return; }   // 予算なしの店は、金額を聞く
-    showToast(msg, '金額を直す', () => openAmountSheet(histId, false));
   }
 
   /* ---- 金額の入力・修正（実際に払った合計） ---- */
@@ -1160,6 +1168,7 @@
     showToast('金額を ¥' + h.total.toLocaleString() + ' にしました');
   }
 
+  function closeDecided(){ decided = null; renderMachine(); }
   function dismissResult(){
     if(result) addSkip(result.id, 1);   // やめる＝その店は今日は気分じゃない
     phase = 'idle';
@@ -1261,11 +1270,12 @@
             ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? `（家族 ¥${partyTotal(result.budget).toLocaleString()}）` : ''}</span>` : ''}
           </div>
           <div class="reveal-actions">
-            <button class="btn-confirm tappable" onclick="confirmVisit()">✔ 行った</button>
-            ${list.some(s => s.id !== result.id) ? `<button class="btn-reroll tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
+            <button class="btn-confirm tappable" onclick="confirmVisit()">✔ ここに決めた</button>
           </div>
+          <p class="reveal-hint">決めると、行った記録に残ります</p>
           <div class="reveal-links">
-            <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ここへのルート</a>
+            <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルート</a>
+            ${list.some(s => s.id !== result.id) ? `<button class="btn-route tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
             <button class="btn-route tappable" onclick="shareResult(this)">📤 シェア</button>
             ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
           </div>
@@ -1279,7 +1289,19 @@
       }else{
         msg = '行きたいお店を登録すると、おみくじで今日の一軒を決めます';
       }
-      if(state.stores.length === 0){
+      if(decided){
+        resultArea.innerHTML = `
+          <div class="decided">
+            <div class="decided-title">✔ 決まり！いってらっしゃい</div>
+            <div class="decided-name mg-display">${esc(decided.name)}</div>
+            <div class="decided-sub">${esc(decided.sub)}</div>
+            <div class="decided-actions">
+              <a class="btn-route tappable" href="${esc(decided.url)}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルートを開く</a>
+              ${decided.histId && decided.total ? `<button class="btn-route tappable" onclick="openAmountSheet('${decided.histId}', false)">金額を直す</button>` : ''}
+              <button class="btn-skip-link tappable" onclick="closeDecided()">閉じる</button>
+            </div>
+          </div>`;
+      }else if(state.stores.length === 0){
         resultArea.innerHTML = `
           <div class="guide">
             <div class="guide-title mg-display">はじめての方へ</div>
