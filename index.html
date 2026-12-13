@@ -850,6 +850,34 @@
     return { name: trimmedName, budget, genre };
   }
 
+  // 同じお店かどうかの判定用。全角/半角・大文字/小文字・空白・記号の違いを無視する
+  function normName(s){
+    return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･·\-–—_.,，、。()（）「」『』"'!！?？~〜]/g, '');
+  }
+  function findDuplicate(name, exceptId){
+    const n = normName(name);
+    if(!n) return null;
+    return state.stores.find(s => s.id !== exceptId && normName(s.name) === n) || null;
+  }
+  function closeDupSheet(){ const el = document.getElementById('dupSheet'); if(el) el.remove(); }
+  function openDupSheet(dup, okLabel, onOk){
+    closeDupSheet();
+    const back = document.createElement('div');
+    back.className = 'sheet-backdrop';
+    back.id = 'dupSheet';
+    const info = [dup.genre, dup.budget ? '¥' + dup.budget.toLocaleString() : null, dup.visits ? dup.visits + '回行った' : null].filter(Boolean).join('・');
+    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="同じ名前のお店">
+      <h2>同じ名前のお店があります</h2>
+      <p>「${esc(dup.name)}」は、すでに登録されています（${esc(info)}）。支店など、別のお店なら、そのまま登録できます。</p>
+      <div class="sheet-actions">
+        <button class="text tappable" onclick="closeDupSheet()">登録しない</button>
+        <button class="primary tappable" id="dupOk">${esc(okLabel)}</button>
+      </div></div>`;
+    back.addEventListener('click', (e) => { if(e.target === back) closeDupSheet(); });
+    document.body.appendChild(back);
+    document.getElementById('dupOk').onclick = () => { closeDupSheet(); onOk(); };
+  }
+
   function addStore(){
     const nameInput = document.getElementById('nameInput');
     const budgetInput = document.getElementById('budgetInput');
@@ -857,6 +885,14 @@
     const parsed = parseStoreInput(nameInput.value, budgetInput.value, genreInput.value);
     if(!parsed) return;
     if(!canAddStore()){ openSlotsSheet(); return; }
+    const dup = findDuplicate(parsed.name);
+    if(dup){ openDupSheet(dup, '別のお店として登録', () => commitAddStore(parsed)); return; }
+    commitAddStore(parsed);
+  }
+  function commitAddStore(parsed){
+    const nameInput = document.getElementById('nameInput');
+    const budgetInput = document.getElementById('budgetInput');
+    const genreInput = document.getElementById('genreInput');
     const tier = classifyTier(parsed.budget);
     state.stores.push({ id: uid(), ...parsed, tier, visits: 0, favorite: 3, lastVisitAt: null, areas: [...addAreas] });
     track('store_add');
@@ -906,6 +942,12 @@
     const genreEl = document.getElementById('edit-genre-' + id);
     const parsed = parseStoreInput(nameEl.value, budgetEl.value, genreEl.value);
     if(!parsed) return;
+    const dup = findDuplicate(parsed.name, id);
+    const cur = state.stores.find(s => s.id === id);
+    if(dup && cur && normName(cur.name) !== normName(parsed.name)){ openDupSheet(dup, 'このまま保存', () => commitEdit(id, parsed)); return; }
+    commitEdit(id, parsed);
+  }
+  function commitEdit(id, parsed){
     const tier = classifyTier(parsed.budget);
     const areas = [...document.querySelectorAll('#edit-areas-' + id + ' .scene-chip.active')].map(b => b.dataset.area);
     state.stores = state.stores.map(s => s.id === id ? { ...s, ...parsed, tier, areas } : s);
@@ -2166,7 +2208,9 @@
   let nearbyPlaces = [];
   function renderNearby(places, remaining){
     nearbyPlaces = places;
-    const registered = new Set(state.stores.map(s => s.name));
+    const registered = new Set(state.stores.map(s => normName(s.name)));
+    const registeredIds = new Set(state.stores.map(s => s.placeId).filter(Boolean));
+    const isReg = (p) => registered.has(normName(p.name)) || (p.id && registeredIds.has(p.id));
     const items = places.map((p, i) => `
       <div class="nearby-item">
         <div class="nearby-info">
@@ -2174,7 +2218,7 @@
           <span class="nearby-meta">${esc(p.genre)} ・ ★${Number(p.rating).toFixed(1)}（${Number(p.reviews).toLocaleString()}件）${p.openNow === true ? ' ・ <span class="nearby-open">営業中</span>' : p.openNow === false ? ' ・ 営業時間外' : ''}</span>
           <span class="nearby-meta">${esc(p.address)}</span>
         </div>
-        <button class="nearby-add tappable" id="nearbyAdd${i}" onclick="addNearby(${i})" ${registered.has(p.name) ? 'disabled' : ''}>${registered.has(p.name) ? '登録済み' : '登録'}</button>
+        <button class="nearby-add tappable" id="nearbyAdd${i}" onclick="addNearby(${i})" ${isReg(p) ? 'disabled' : ''}>${isReg(p) ? '登録済み' : '登録'}</button>
       </div>`).join('');
     openNearbySheet(`
       <h2>近くのお店（約1km以内）</h2>
@@ -2186,7 +2230,7 @@
 
   function addNearby(i){
     const p = nearbyPlaces[i];
-    if(!p || state.stores.some(s => s.name === p.name)) return;
+    if(!p || state.stores.some(s => (p.id && s.placeId === p.id) || normName(s.name) === normName(p.name))) return;
     if(!canAddStore()){ closeNearby(); openSlotsSheet(); return; }
     if(!state.genres.includes(p.genre)) state.genres.push(p.genre);
     state.stores.push({ id: uid(), name: p.name, addr: p.address || '', placeId: p.id || '', budget: null, genre: p.genre, tier: classifyTier(null), visits: 0, favorite: 3, lastVisitAt: null, areas: newStoreAreas() });
@@ -2232,6 +2276,21 @@
 
   // 両方に変更がある場合の統合（削除の完全な伝播はせず、データを失わない方向に倒す）
   function mergeStates(a, b){
+    // 別々の端末で同じお店を登録していた場合は、1件にまとめる（同じ端末内の同名は、そのまま残す）
+    const aIds = new Set((a.stores||[]).map(s => s.id));
+    const bIds = new Set((b.stores||[]).map(s => s.id));
+    const idMap = new Map();
+    const takenA = new Set();
+    const bStores = (b.stores||[]).map(s => {
+      if(aIds.has(s.id)) return s;
+      const n = normName(s.name);
+      const twin = n && (a.stores||[]).find(x => !bIds.has(x.id) && !takenA.has(x.id) && normName(x.name) === n);
+      if(!twin) return s;
+      takenA.add(twin.id); idMap.set(s.id, twin.id);
+      return { ...s, id: twin.id, areas: [...new Set([...(twin.areas||[]), ...(s.areas||[])])] };
+    });
+    const remapHist = (h) => idMap.has(h.storeId) ? { ...h, storeId: idMap.get(h.storeId) } : h;
+    b = { ...b, stores: bStores, history: (b.history||[]).map(remapHist) };
     const byId = new Map();
     for(const s of [...(a.stores||[]), ...(b.stores||[])]){
       const cur = byId.get(s.id);
