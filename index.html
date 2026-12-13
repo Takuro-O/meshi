@@ -131,6 +131,16 @@
   .stepper b{min-width:1.6em;text-align:center;font-size:18px;}
   .stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--c-line);background:var(--c-surface);font-size:18px;line-height:1;color:var(--c-indigo);}
   .skip-tag{font-size:11px;color:var(--c-sub);background:var(--c-paper);border:1px solid var(--c-line);border-radius:999px;padding:2px 8px;}
+  .guide{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;}
+  .guide-title{font-size:15px;font-weight:700;text-align:center;color:var(--c-ink);}
+  .guide-steps{list-style:none;counter-reset:g;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;}
+  .guide-steps li{counter-increment:g;display:grid;grid-template-columns:24px 1fr;column-gap:8px;font-size:13px;line-height:1.45;color:var(--c-ink);}
+  .guide-steps li::before{content:counter(g);grid-row:1 / 3;width:22px;height:22px;border-radius:50%;background:var(--c-indigo);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+  .guide-steps li span{font-size:12px;color:var(--c-sub);}
+  .btn-sample-main{margin-top:4px;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);border:1px solid var(--c-indigo);color:#fff;}
+  .guide-more{display:block;margin-top:4px;font-size:12px;color:var(--c-sub);}
+  .sample-banner{align-items:center;justify-content:space-between;gap:10px;background:var(--c-paper);border:1px solid var(--c-line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--c-sub);margin-bottom:10px;}
+  .sample-banner .account-btn{flex:none;}
   .btn-sample{margin-top:8px;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;background:var(--c-paper);border:1px solid var(--c-indigo);color:var(--c-indigo);}
   .btn-confirm{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:var(--c-indigo);color:#fff;}
   .btn-cancel{display:flex;align-items:center;gap:4px;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;background:transparent;border:1px solid var(--c-line);color:var(--c-sub);}
@@ -402,6 +412,7 @@
 
 <div class="tab-page" id="tab-stores">
   <h2 class="tab-title mg-display">🍴 お店</h2>
+  <div id="sampleBanner" class="sample-banner" style="display:none;"></div>
   <section class="panel" style="padding:0;" id="addPanel">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('addBody','addIcon')">
       <span>➕ お店を登録</span>
@@ -1026,6 +1037,27 @@
     ['ファミレス','ファミレス',1200], ['中華の定食屋','中華',1000], ['カフェでランチ','カフェ',1300],
     ['洋食屋さん','洋食',1600],
   ];
+  const SAMPLE_NAMES = new Set(SAMPLE_STORES.map(x => x[0]));
+  function isSampleStore(s){ return SAMPLE_NAMES.has(s.name) && s.visits === 0; }
+  function renderSampleBanner(){
+    const el = document.getElementById('sampleBanner');
+    if(!el) return;
+    const n = state.stores.filter(isSampleStore).length;
+    el.style.display = n > 0 ? 'flex' : 'none';
+    if(n > 0) el.innerHTML = `<span>サンプルのお店が${n}件入っています。自分のお店を登録したら、消せます。</span><button class="account-btn tappable" onclick="removeSamples()">サンプルを消す</button>`;
+  }
+  function removeSamples(){
+    const removed = state.stores.filter(isSampleStore);
+    if(removed.length === 0) return;
+    const before = state.stores.slice();
+    state.stores = state.stores.filter(s => !isSampleStore(s));
+    editingId = null;
+    save(); haptic('heavy'); renderAll();
+    showToast('サンプルのお店を消しました', '元に戻す', () => {
+      state.stores = before; save(); refreshGenreSelectOptions(); renderAll();
+    });
+  }
+
   function addSamples(){
     if(state.stores.length > 0) return;
     SAMPLE_STORES.forEach(([name, genre, budget]) => {
@@ -1036,6 +1068,7 @@
     haptic();
     refreshGenreSelectOptions();
     renderAll();
+    showToast('サンプルを入れました。おみくじを引いてみましょう');
   }
 
   function toggleTier(tier){
@@ -1242,9 +1275,23 @@
       }else{
         msg = '行きたいお店を登録すると、おみくじで今日の一軒を決めます';
       }
-      const sampleBtn = state.stores.length === 0
-        ? `<button class="btn-sample tappable" onclick="showTab('stores')">お店を登録する</button><button class="btn-sample tappable" onclick="addSamples()">サンプルのお店を入れてみる</button>` : '';
-      resultArea.innerHTML = `<span class="status-text">${msg}</span>${sampleBtn}`;
+      if(state.stores.length === 0){
+        resultArea.innerHTML = `
+          <div class="guide">
+            <div class="guide-title mg-display">はじめての方へ</div>
+            <ol class="guide-steps">
+              <li><b>お店を登録</b><span>よく行く・行きたいお店を入れます</span></li>
+              <li><b>おみくじを引く</b><span>★が多いお店ほど出やすくなります</span></li>
+              <li><b>行ったら「行った」</b><span>記録が残って、続けて同じ店が出ません</span></li>
+            </ol>
+            <button class="btn-sample-main tappable" onclick="addSamples()">まずはサンプルで試す</button>
+            <button class="btn-sample tappable" onclick="showTab('stores')">自分のお店を登録する</button>
+          </div>`;
+      }else{
+        const few = state.stores.length < 3 && !state.stores.some(isSampleStore)
+          ? `<span class="guide-more">あと${3 - state.stores.length}店ほど登録すると、選ぶ楽しさが出ます</span>` : '';
+        resultArea.innerHTML = `<span class="status-text">${msg}</span>${few}`;
+      }
     }
 
     spinBtn.disabled = list.length === 0 || phase !== 'idle';
@@ -1284,6 +1331,7 @@
   }
 
   function renderList(){
+    renderSampleBanner();
     document.getElementById('listTitle').textContent = `登録店一覧（${state.stores.length}）`;
     const body = document.getElementById('listBody');
     if(state.stores.length === 0){
