@@ -2124,7 +2124,7 @@
       let r;
       try{ r = await api('/nearby', { method: 'POST', body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }) }); }
       catch(e){ openNearbySheet(nearbyMsg('通信できませんでした', '電波の良い場所で、もう一度お試しください。')); return; }
-      if(r.status === 401){ openNearbySheet(nearbyMsg('ログインが切れました', 'もう一度ログインしてください。')); return; }
+      if(r.status === 401){ logout(); openNearbySheet(nearbyMsg('ログインが切れました', '設定から、もう一度ログインしてください。')); return; }
       if(r.status === 429 && r.body && r.body.error === 'busy'){ openNearbySheet(nearbyMsg('いま混み合っています', 'この機能は、今月の利用が上限に達しました。来月またお試しください。')); return; }
       if(r.status === 429){ openNearbySheet(nearbyMsg('今月の回数を使い切りました', '近くのお店を探せるのは、月に15回までです。来月またお試しください。')); return; }
       if(r.status === 503){ openNearbySheet(nearbyMsg('準備中です', 'この機能はまだ使えません。もうしばらくお待ちください。')); return; }
@@ -2246,14 +2246,23 @@
     renderAll();
   }
 
+  let API_TIMEOUT_MS = 15000;
   async function api(path, opts){
-    const res = await fetch(API_BASE + path, {
-      ...opts,
-      headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.token } : {}) },
-    });
-    let body = null;
-    try{ body = await res.json(); }catch(e){}
-    return { status: res.status, body };
+    // 電波が悪いと fetch は長く待ち続け、「同期中…」のまま止まってしまう。時間を区切って失敗扱いにする。
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+    try{
+      const res = await fetch(API_BASE + path, {
+        ...opts,
+        signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: 'Bearer ' + session.token } : {}) },
+      });
+      let body = null;
+      try{ body = await res.json(); }catch(e){}
+      return { status: res.status, body };
+    }finally{
+      clearTimeout(timer);
+    }
   }
 
   function updateAccountUI(){
@@ -2282,6 +2291,7 @@
     syncing = true;
     if(!silent) setSyncStatus('同期中…');
     try{
+      let done = false;
       for(let attempt = 0; attempt < 3; attempt++){
         const got = await api('/data', { method: 'GET' });
         if(got.status === 401){ logout(true); return; }
@@ -2298,14 +2308,15 @@
         }
 
         const needPush = isDirty() || !server.data || (server.data && !meta);
-        if(!needPush){ setMeta({ version: server.version }); break; }
+        if(!needPush){ setMeta({ version: server.version }); done = true; break; }
 
         const put = await api('/data', { method: 'PUT', body: JSON.stringify({ data: state, baseVersion: server.version }) });
-        if(put.status === 200){ setMeta({ version: put.body.version }); clearDirty(); break; }
+        if(put.status === 200){ setMeta({ version: put.body.version }); clearDirty(); done = true; break; }
         if(put.status === 409) continue;   // 他の端末が先に更新 → 取り直してマージ
         if(put.status === 401){ logout(true); return; }
         throw new Error('push ' + put.status);
       }
+      if(!done) throw new Error('conflict');   // 他の端末と更新が重なり続けた。「同期済み」とは表示しない
       setSyncStatus('同期済み ' + new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' }));
     }catch(e){
       setSyncStatus('同期できませんでした。通信を確認してください（データはこの端末に保存されています）', true);
@@ -2331,7 +2342,8 @@
       updateAccountUI();
       await syncNow();
     }catch(e){
-      alert('ログインに失敗しました。もう一度お試しください。');
+      setSyncStatus('ログインに失敗しました。もう一度お試しください', true);
+      showToast('ログインに失敗しました。もう一度お試しください');
     }
   }
 
@@ -2510,7 +2522,9 @@
     }catch(e){}
     updateAccountUI();
     renderGoogleButton();
-    if(expired) alert('ログインの有効期限が切れました。もう一度ログインしてください（データはこの端末に残っています）。');
+    if(expired){
+      showToast('ログインの有効期限が切れました。設定からもう一度ログインしてください（データはこの端末に残っています）', null, null, 8000);
+    }
   }
 
   function renderGoogleButton(){
@@ -2531,6 +2545,7 @@
     document.head.appendChild(sc);
     if(session) syncNow(true);
     handleBillingReturn();
+    window.addEventListener('online', () => { if(session && isDirty()) syncNow(true); });
     document.addEventListener('visibilitychange', () => {
       if(document.visibilityState === 'visible' && session){ syncNow(true); loadBilling(); }
     });
