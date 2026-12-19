@@ -72,6 +72,9 @@
     return { main: full, branch: '' };
   }
 
+  // 住所の頭の「日本、」を消して短くする（表示専用。登録する住所は元のまま）
+  function tidyAddress(a){ return String(a == null ? '' : a).trim().replace(/^日本[、,]\s*/, ''); }
+
   // 課金などの飛び先は https のURLだけを開く（javascript: や data: は開かない）
   function isSafeRedirect(u){ return typeof u === 'string' && /^https:\/\//i.test(u); }
 

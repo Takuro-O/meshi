@@ -79,6 +79,7 @@ await pg.context().close();
   await p.waitForTimeout(150);
   ck('nearby: tags in name/address/genre/keyword are shown as text', await p.evaluate(() => !document.querySelector('#nearbySheet img, #nearbySheet script, #nearbySheet b, #nearbySheet i')) && (await pwn(p)) === 0);
   ck('nearby: name and branch on separate lines', await p.evaluate(() => { const n = [...document.querySelectorAll('#nearbySheet .nearby-item')][1]; return n.querySelector('.nearby-name').textContent === '普通のラーメン' && n.querySelector('.nearby-branch').textContent === '新宿店'; }));
+  ck('nearby: 「日本、」が住所の頭から消える（登録する住所は元のまま）', await p.evaluate(() => { renderNearby([{ id: 'z', name: '店 渋谷店', genre: 'ラーメン', address: '日本、東京都渋谷区1-2-3', rating: 4, reviews: 50, openNow: null }], 3, ''); const t = document.querySelector('#nearbySheet .nearby-item').textContent; return t.includes('東京都渋谷区1-2-3') && !t.includes('日本、') && nearbyPlaces[0].address === '日本、東京都渋谷区1-2-3'; }));
   await p.context().close();
 }
 

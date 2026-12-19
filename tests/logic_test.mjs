@@ -273,6 +273,8 @@ ck('reportDiff: 先月が0なら出さない', call("reportDiffText(monthReport(
   eq('split: 前後の空白は除く', sp('  ラーメン一番   渋谷店  '), { main: 'ラーメン一番', branch: '渋谷店' });
 }
 
+eq('tidyAddress: 頭の「日本、」だけ消す（途中の「日本」・別の国・空は触らない）', [call("tidyAddress('日本、東京都渋谷区道玄坂1-2-3')"), call("tidyAddress('日本、〒150-0043 東京都渋谷区')"), call("tidyAddress('東京都 日本橋')"), call("tidyAddress('日本橋1-1')"), call("tidyAddress('')"), call("tidyAddress(null)")], ['東京都渋谷区道玄坂1-2-3', '〒150-0043 東京都渋谷区', '東京都 日本橋', '日本橋1-1', '', '']);
+
 // ---------- 文字の無害化・ルートURL ----------
 eq('esc: HTMLの特殊文字', call(`esc('<a href="x" onclick=\\'y\\'>&')`), '&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;');
 eq('esc: 数字なども文字として扱う', call('esc(123)'), '123');

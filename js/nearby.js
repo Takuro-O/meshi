@@ -78,7 +78,7 @@
           <span class="nearby-name">${esc(nm.main)}</span>
           ${nm.branch ? `<span class="nearby-branch">${esc(nm.branch)}</span>` : ''}
           <span class="nearby-meta">${esc(p.genre)} ・ ★${Number(p.rating).toFixed(1)}（${Number(p.reviews).toLocaleString()}件）${p.openNow === true ? ' ・ <span class="nearby-open">営業中</span>' : p.openNow === false ? ' ・ 営業時間外' : ''}</span>
-          <span class="nearby-meta">${esc(p.address)}</span>
+          <span class="nearby-meta">${esc(tidyAddress(p.address))}</span>
         </div>
         <button class="nearby-add tappable" id="nearbyAdd${i}" onclick="addNearby(${i})" ${isReg(p) ? 'disabled' : ''}>${isReg(p) ? '登録済み' : '登録'}</button>
       </div>`; }).join('');
