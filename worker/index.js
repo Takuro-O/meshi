@@ -8,7 +8,7 @@
 // POST /billing/slots-checkout (Bearer) { units:1|3|5 } -> { url }   （登録枠 +10件×units の買い切り）
 // POST /stripe/webhook   (Stripe signature)
 // POST /event        { name, did }              -> 204   （匿名の利用統計。お店・位置・メールは受け取らない）
-// POST /nearby       (Bearer) { lat, lng }     -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
+// POST /nearby       (Bearer) { lat, lng, keyword? }   -> { places, remaining } | 429 { error:'limit' } | 503 { error:'not_configured' }
 
 const MAX_BODY = 1024 * 1024; // 1MB
 const SESSION_DAYS = 30;
@@ -122,26 +122,15 @@ async function refundNearbyQuota(env, sub, month) {
   await env.DB.prepare('UPDATE nearby_usage SET count = MAX(0, count - 1) WHERE sub = ? AND month = ?').bind(sub, month).run();
 }
 
-async function searchNearby(env, lat, lng) {
-  const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': env.GOOGLE_MAPS_KEY,
-      'X-Goog-FieldMask': 'places.id,places.displayName,places.primaryType,places.types,places.formattedAddress,places.rating,places.userRatingCount,places.currentOpeningHours.openNow',
-    },
-    body: JSON.stringify({
-      includedTypes: ['restaurant', 'cafe'],
-      maxResultCount: 20,
-      rankPreference: 'POPULARITY',
-      languageCode: 'ja',
-      regionCode: 'JP',
-      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: NEARBY_RADIUS_M } },
-    }),
-  });
-  if (!res.ok) throw new Error('places ' + res.status);
-  const body = await res.json();
-  return (body.places || [])
+// 飲食店として扱う primaryType（ホテル・スーパー等が館内レストラン経由で混ざるのを除く）
+const FOOD_PRIMARY_RE = /(restaurant|cafe|coffee|bar|pub|izakaya|bakery|food|steak|ramen|sushi|noodle|diner|bistro|brewery|dessert|ice_cream|sweet)/i;
+const isFoodPlace = (p) => !p.primaryType || FOOD_PRIMARY_RE.test(p.primaryType);
+const KEYWORD_MAX = 30;
+const PLACES_FIELDS = 'places.id,places.displayName,places.primaryType,places.types,places.formattedAddress,places.rating,places.userRatingCount,places.currentOpeningHours.openNow';
+
+function shapePlaces(places) {
+  return (places || [])
+    .filter(isFoodPlace)
     .filter((p) => (p.rating || 0) >= NEARBY_MIN_RATING && (p.userRatingCount || 0) >= NEARBY_MIN_REVIEWS)
     .map((p) => ({
       id: p.id,
@@ -153,6 +142,43 @@ async function searchNearby(env, lat, lng) {
       openNow: p.currentOpeningHours ? !!p.currentOpeningHours.openNow : null,
     }))
     .filter((p) => p.name);
+}
+
+// keyword なし: Nearby Search（人気順） / keyword あり: Text Search（約1km四方に限定）
+async function searchNearby(env, lat, lng, keyword) {
+  let url, payload;
+  if (keyword) {
+    const dLat = NEARBY_RADIUS_M / 111320;
+    const dLng = NEARBY_RADIUS_M / (111320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+    url = 'https://places.googleapis.com/v1/places:searchText';
+    payload = {
+      textQuery: keyword,
+      pageSize: 20,
+      languageCode: 'ja',
+      regionCode: 'JP',
+      locationRestriction: { rectangle: {
+        low: { latitude: Math.max(-90, lat - dLat), longitude: Math.max(-180, lng - dLng) },
+        high: { latitude: Math.min(90, lat + dLat), longitude: Math.min(180, lng + dLng) },
+      } },
+    };
+  } else {
+    url = 'https://places.googleapis.com/v1/places:searchNearby';
+    payload = {
+      includedTypes: ['restaurant', 'cafe', 'bar'],
+      maxResultCount: 20,
+      rankPreference: 'POPULARITY',
+      languageCode: 'ja',
+      regionCode: 'JP',
+      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: NEARBY_RADIUS_M } },
+    };
+  }
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': env.GOOGLE_MAPS_KEY, 'X-Goog-FieldMask': PLACES_FIELDS },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('places ' + res.status);
+  return shapePlaces((await res.json()).places);
 }
 
 // ---- Stripe（定期課金） ----
@@ -266,7 +292,7 @@ const PRO_PLANS = { monthly: { yen: 200, interval: 'month' }, yearly: { yen: 198
 // 保存するのは「日ごと・イベント名ごとの回数」と「その日に使った端末の数」だけ。
 // 端末の識別子は、その日限りの値に変換して数える（日をまたいで同じ端末を追跡しない）。
 const EVENT_NAMES = new Set([
-  'app_open', 'spin', 'reroll', 'visit', 'store_add', 'nearby_open', 'nearby_add', 'route_click', 'share_result',
+  'app_open', 'spin', 'reroll', 'visit', 'store_add', 'nearby_open', 'nearby_search', 'nearby_add', 'route_click', 'share_result',
   'scene_set', 'tab_stores', 'tab_log', 'tab_settings', 'report_open', 'report_save', 'backup_export', 'backup_import',
   'feedback_open', 'login_success', 'slots_open', 'checkout_pro', 'checkout_slots',
 ]);
@@ -456,14 +482,16 @@ export default {
         const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
         if (!env.GOOGLE_MAPS_KEY) return json({ error: 'not_configured' }, 503, cors);
-        const { lat, lng } = await readJson(request);
+        const { lat, lng, keyword: rawKeyword } = await readJson(request);
         if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
           return json({ error: 'bad_request' }, 400, cors);
         }
+        if (rawKeyword != null && typeof rawKeyword !== 'string') return json({ error: 'bad_request' }, 400, cors);
+        const keyword = (rawKeyword || '').replace(/\s+/g, ' ').trim().slice(0, KEYWORD_MAX);
         const q = await useNearbyQuota(env, sub);
         if (!q.ok) return json({ error: q.reason, limit: q.limit, remaining: 0 }, 429, cors);
         try {
-          const places = await searchNearby(env, lat, lng);
+          const places = await searchNearby(env, lat, lng, keyword);
           return json({ places, remaining: Math.max(0, q.limit - q.count) }, 200, cors);
         } catch {
           await refundNearbyQuota(env, sub, q.month);

@@ -18,20 +18,27 @@ globalThis.fetch = async (url, init) => { placesCalls++; lastReq={url,init};
     {id:'a',displayName:{text:'らーめん太郎'},primaryType:'ramen_restaurant',types:['restaurant'],formattedAddress:'東京1',rating:4.2,userRatingCount:300,currentOpeningHours:{openNow:true}},
     {id:'b',displayName:{text:'無名の店'},primaryType:'restaurant',rating:4.8,userRatingCount:3},
     {id:'c',displayName:{text:'低評価'},primaryType:'cafe',rating:3.0,userRatingCount:500},
+    {id:'h',displayName:{text:'グランドホテル'},primaryType:'hotel',types:['lodging','restaurant'],formattedAddress:'東京9',rating:4.5,userRatingCount:900},
     {id:'d',displayName:{text:'うどん屋'},primaryType:'restaurant',types:['japanese_restaurant'],rating:3.9,userRatingCount:80},
   ]}),{status:200}); };
-const env={DB,SESSION_SECRET:'secret',GOOGLE_MAPS_KEY:'k',ALLOWED_ORIGINS:'https://takuro-o.github.io',NEARBY_MONTHLY_LIMIT:'3'};
+const env={DB,SESSION_SECRET:'secret',GOOGLE_MAPS_KEY:'k',ALLOWED_ORIGINS:'https://takuro-o.github.io',NEARBY_MONTHLY_LIMIT:'5'};
 const call=async(b,tok=token,e=env)=>{const r=await mod.default.fetch(new Request('https://x/nearby',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json',Origin:'https://takuro-o.github.io'},body:JSON.stringify(b)}),e);return {s:r.status,j:await r.json()};};
 let pass=0,fail=0; const ck=(n,c)=>{c?pass++:fail++;console.log(c?'PASS':'FAIL',n)};
 let r=await call({lat:35.68,lng:139.76});
-ck('200 + filtered 2 places',r.s===200&&r.j.places.length===2); ck('genre mapped',r.j.places[0].genre==='ラーメン'&&r.j.places[1].genre==='和食'); ck('remaining 2',r.j.remaining===2);
+ck('200 + filtered 2 places',r.s===200&&r.j.places.length===2); ck('genre mapped',r.j.places[0].genre==='ラーメン'&&r.j.places[1].genre==='和食'); ck('remaining 4',r.j.remaining===4);
+ck('hotel (primaryType hotel) excluded',!r.j.places.some(p=>p.id==='h'));
+ck('nearby endpoint w/o keyword',lastReq.url.endsWith(':searchNearby')&&JSON.parse(lastReq.init.body).includedTypes.includes('bar'));
 ck('key sent in header, not in url',lastReq.init.headers['X-Goog-Api-Key']==='k'&&!lastReq.url.includes('k=')); 
 ck('field mask has rating',lastReq.init.headers['X-Goog-FieldMask'].includes('places.rating'));
+r=await call({lat:35.68,lng:139.76,keyword:'  ラーメン  '});
+{const b=JSON.parse(lastReq.init.body); ck('keyword -> searchText',lastReq.url.endsWith(':searchText')&&b.textQuery==='ラーメン'&&b.locationRestriction.rectangle.low.latitude<35.68&&b.locationRestriction.rectangle.high.longitude>139.76); ck('keyword result ok + hotel excluded',r.s===200&&r.j.places.length===2&&!r.j.places.some(p=>p.id==='h'));}
+r=await call({lat:35.68,lng:139.76,keyword:'あ'.repeat(100)}); ck('keyword truncated to 30',JSON.parse(lastReq.init.body).textQuery.length===30);
+ck('non-string keyword 400',(await call({lat:35,lng:139,keyword:123})).s===400);
 ck('bad coords 400',(await call({lat:'a',lng:1})).s===400); ck('out of range 400',(await call({lat:100,lng:1})).s===400);
 ck('no token 401',(await call({lat:1,lng:1},'bad')).s===401);
 placesMode='fail'; r=await call({lat:35,lng:139}); ck('upstream 502',r.s===502);
-placesMode='ok'; await call({lat:35,lng:139}); r=await call({lat:35,lng:139}); ck('3rd ok remaining 0',r.s===200&&r.j.remaining===0);
-const before=placesCalls; r=await call({lat:35,lng:139}); ck('4th blocked 429 without calling Google',r.s===429&&placesCalls===before);
+placesMode='ok'; await call({lat:35,lng:139}); r=await call({lat:35,lng:139}); ck('last ok remaining 0',r.s===200&&r.j.remaining===0);
+const before=placesCalls; r=await call({lat:35,lng:139}); ck('next blocked 429 without calling Google',r.s===429&&placesCalls===before);
 r=await call({lat:35,lng:139},token,{...env,GOOGLE_MAPS_KEY:undefined}); ck('not configured 503',r.s===503);
 // global cap
 const sdb2=new DatabaseSync(':memory:'); sdb2.exec(readFileSync(new URL('../worker/schema.sql', import.meta.url),'utf8'));
