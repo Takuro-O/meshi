@@ -223,7 +223,8 @@
   }
   function commitEdit(id, parsed){
     const tier = classifyTier(parsed.budget);
-    const areas = [...document.querySelectorAll('#edit-areas-' + id + ' .scene-chip.active')].map(b => b.dataset.area);
+    const areasBox = document.getElementById('edit-areas-' + id);   // IDに記号が含まれても動くよう、セレクターではなくIDで探す
+    const areas = areasBox ? [...areasBox.querySelectorAll('.scene-chip.active')].map(b => b.dataset.area) : [];
     state.stores = state.stores.map(s => s.id === id ? { ...s, ...parsed, tier, areas } : s);
     save();
     haptic();

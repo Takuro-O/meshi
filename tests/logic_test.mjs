@@ -236,6 +236,12 @@ ck('reportDiff: 先月が0なら出さない', call("reportDiffText(monthReport(
   eq('import: 文字数の上限（名前100・ジャンル20・場面8）', [r.stores[1].name.length, r.stores[0].genre.length, r.stores[0].areas], [100, 20, ['家', 'とても長い場面名']]);
   ck('import: 店のジャンルと「その他」がジャンル一覧に入る', r.genres.includes('その他') && r.genres.includes(r.stores[0].genre));
 
+  r = s({ stores: [{ id: `a');alert(1);//`, name: 'S1' }, { id: 'ok_id-1', name: 'S2' }, { id: '"><img src=x>', name: 'S3' }],
+          history: [{ id: `h"x`, storeId: `a');alert(1);//`, name: 'S1', date: '2026-12-01T00:00:00' }] });
+  ck('import: IDは英数字・_・- だけになる', r.stores.every(x => /^[A-Za-z0-9_-]+$/.test(x.id)) && r.history.every(h => /^[A-Za-z0-9_-]+$/.test(h.id) && /^[A-Za-z0-9_-]*$/.test(h.storeId)));
+  eq('import: 安全なIDはそのまま', r.stores[1].id, 'ok_id-1');
+  eq('import: 履歴の参照先（storeId）も同じ変換で店とつながったまま', r.history[0].storeId, r.stores[0].id);
+
   r = s({ history: [
     { id: 'h1', name: 'A', date: '2026-12-01T00:00:00', total: 1234.5, actual: true, editedAt: 7, budget: -9 },
     { id: 'h2', name: 'B', date: 'not a date' }, { id: 'h3', name: 5, date: '2026-12-01T00:00:00' }, { id: 'h4', date: '2026-12-01T00:00:00' },

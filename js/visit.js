@@ -37,9 +37,9 @@
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="金額">
       <h2>${first ? 'いくらでしたか？' : '金額を直す'}</h2>
       <p>${esc(h.name)} で払った、家族ぜんぶの合計（円）を入れてください。${first ? '分からなければ、金額なしで記録できます。' : ''}</p>
-      <input id="amountInput" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="例：2400" value="${cur > 0 ? cur : ''}" style="padding:12px;border:1px solid var(--c-line);border-radius:12px;font-size:16px;">
+      <input id="amountInput" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="例：2400" value="${cur > 0 ? Number(cur) : ''}" style="padding:12px;border:1px solid var(--c-line);border-radius:12px;font-size:16px;">
       <div class="sheet-actions">
-        <button class="primary tappable" onclick="saveAmount('${esc(histId)}')">記録する</button>
+        <button class="primary tappable" onclick="saveAmount('${jsArg(histId)}')">記録する</button>
         <button class="text tappable" onclick="closeAmountSheet()">${first ? '金額なしで記録' : '閉じる'}</button>
       </div></div>`;
     back.addEventListener('click', (e) => { if(e.target === back) closeAmountSheet(); });

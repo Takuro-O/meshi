@@ -60,6 +60,9 @@
     return esc(String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
   }
 
+  // 課金などの飛び先は https のURLだけを開く（javascript: や data: は開かない）
+  function isSafeRedirect(u){ return typeof u === 'string' && /^https:\/\//i.test(u); }
+
   // 現在地からのルート検索を開くURL（APIキー不要・無料）。出発地は省略＝現在地。
   // 近くの検索から登録した店は住所も付けて、同名店との取り違えを減らす。
   function routeUrl(store){
