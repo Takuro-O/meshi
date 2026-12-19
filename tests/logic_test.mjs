@@ -260,6 +260,19 @@ ck('reportDiff: 先月が0なら出さない', call("reportDiffText(monthReport(
   ck('import: 取り込み後は連続回避の記録を持ち越さない', JSON.stringify([r.genreCooldowns, r.tierCooldowns]) === '[{},{}]');
 }
 
+// ---------- 店名の表示用の分割（○○店を2行目に） ----------
+{
+  const sp = (n) => call(`splitStoreName(${JSON.stringify(n)})`);
+  eq('split: 空白の後ろの「○○店」を分ける', sp('ラーメン一番 渋谷店'), { main: 'ラーメン一番', branch: '渋谷店' });
+  eq('split: 全角空白・複数語', sp('焼肉　牛角　池袋東口店'), { main: '焼肉　牛角', branch: '池袋東口店' });
+  eq('split: 括弧の中の「○○店」', [sp('麺屋ほぼ（新宿本店）'), sp('麺屋ほぼ (新宿本店)')], [{ main: '麺屋ほぼ', branch: '新宿本店' }, { main: '麺屋ほぼ', branch: '新宿本店' }]);
+  eq('split: 英字の店名・本店', [sp('Starbucks Coffee 渋谷駅前店'), sp('○○食堂 本店')], [{ main: 'Starbucks Coffee', branch: '渋谷駅前店' }, { main: '○○食堂', branch: '本店' }]);
+  eq('split: 「コメダ珈琲店 渋谷店」は店名側の「店」を切らない', sp('コメダ珈琲店 渋谷店'), { main: 'コメダ珈琲店', branch: '渋谷店' });
+  eq('split: 区切りがない名前は分けない', sp('ラーメン一番渋谷店'), { main: 'ラーメン一番渋谷店', branch: '' });
+  eq('split: 末尾が店でない・「店」だけ・空は分けない', [sp('珈琲店 ベルク'), sp('居酒屋 店'), sp('店'), sp(''), sp(null)], [{ main: '珈琲店 ベルク', branch: '' }, { main: '居酒屋 店', branch: '' }, { main: '店', branch: '' }, { main: '', branch: '' }, { main: '', branch: '' }]);
+  eq('split: 前後の空白は除く', sp('  ラーメン一番   渋谷店  '), { main: 'ラーメン一番', branch: '渋谷店' });
+}
+
 // ---------- 文字の無害化・ルートURL ----------
 eq('esc: HTMLの特殊文字', call(`esc('<a href="x" onclick=\\'y\\'>&')`), '&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;');
 eq('esc: 数字なども文字として扱う', call('esc(123)'), '123');

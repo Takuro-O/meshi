@@ -60,6 +60,18 @@
     return esc(String(str).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
   }
 
+  // お店の名前を「店名」と「支店名（○○店）」に分けて見せるための関数（表示専用。登録する名前は元のまま）。
+  // 分けるのは、末尾が「○○店」で、その前が空白か（　）のとき。「ラーメン一番渋谷店」のように区切りがない名前は分けない。
+  function splitStoreName(name){
+    const full = String(name == null ? '' : name).trim();
+    const done = (main, branch) => (main && branch) ? { main: main.trim(), branch: branch.trim() } : { main: full, branch: '' };
+    let m = full.match(/^(.+?)\s*[（(]\s*([^（）()]{1,12}店)\s*[）)]$/);
+    if(m) return done(m[1], m[2]);
+    m = full.match(/^(.+?)[\s\u3000|｜/／]+([^\s\u3000|｜/／]{1,12}店)$/);
+    if(m && m[2].length >= 2) return done(m[1], m[2]);
+    return { main: full, branch: '' };
+  }
+
   // 課金などの飛び先は https のURLだけを開く（javascript: や data: は開かない）
   function isSafeRedirect(u){ return typeof u === 'string' && /^https:\/\//i.test(u); }
 

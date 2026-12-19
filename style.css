@@ -173,6 +173,7 @@
   .nearby-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--c-line);border-radius:12px;background:var(--c-paper);}
   .nearby-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
   .nearby-name{font-size:14px;font-weight:700;color:var(--c-ink);}
+  .nearby-branch{font-size:12px;font-weight:700;color:var(--c-sub);}
   .nearby-meta{font-size:11px;color:var(--c-sub);}
   .nearby-open{color:#2e7d32;font-weight:700;}
   .nearby-add{padding:8px 14px;border-radius:999px;background:var(--c-red);color:#fff;font-weight:700;font-size:13px;flex-shrink:0;}

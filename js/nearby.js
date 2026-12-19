@@ -72,15 +72,16 @@
     const registered = new Set(state.stores.map(s => normName(s.name)));
     const registeredIds = new Set(state.stores.map(s => s.placeId).filter(Boolean));
     const isReg = (p) => registered.has(normName(p.name)) || (p.id && registeredIds.has(p.id));
-    const items = places.map((p, i) => `
+    const items = places.map((p, i) => { const nm = splitStoreName(p.name); return `
       <div class="nearby-item">
         <div class="nearby-info">
-          <span class="nearby-name">${esc(p.name)}</span>
+          <span class="nearby-name">${esc(nm.main)}</span>
+          ${nm.branch ? `<span class="nearby-branch">${esc(nm.branch)}</span>` : ''}
           <span class="nearby-meta">${esc(p.genre)} ・ ★${Number(p.rating).toFixed(1)}（${Number(p.reviews).toLocaleString()}件）${p.openNow === true ? ' ・ <span class="nearby-open">営業中</span>' : p.openNow === false ? ' ・ 営業時間外' : ''}</span>
           <span class="nearby-meta">${esc(p.address)}</span>
         </div>
         <button class="nearby-add tappable" id="nearbyAdd${i}" onclick="addNearby(${i})" ${isReg(p) ? 'disabled' : ''}>${isReg(p) ? '登録済み' : '登録'}</button>
-      </div>`).join('');
+      </div>`; }).join('');
     openNearbySheet(`
       <h2>${keyword ? esc(keyword) + ' ・ ' : ''}近くのお店（約1km以内）</h2>
       <p>口コミで評判のお店を、近くから探しました。気になったら「登録」して、メシくじに入れましょう。</p>
