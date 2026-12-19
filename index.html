@@ -76,7 +76,7 @@
     <button class="nearby-btn tappable" onclick="openNearby()">📍 近くのお店を探す</button>
     <p id="slotInfo" class="slot-info" style="display:none;"></p>
     <div class="form-row">
-      <input id="nameInput" type="text" placeholder="店名（例：magodokoro）">
+      <input id="nameInput" type="text" placeholder="店名　例：magodokoro">
       <select id="genreInput" class="genre-select">
         <option value="" disabled selected>ジャンルを選択</option>
       </select>
@@ -93,7 +93,7 @@
 
   <section class="panel" style="padding:0;">
     <button class="accordion-btn mg-display tappable" onclick="toggleAcc('listBody','listIcon')">
-      <span id="listTitle">登録店一覧（0）</span>
+      <span id="listTitle">登録店一覧 ・ 0件</span>
       <span id="listIcon" class="accordion-icon" style="transform:rotate(180deg)">▼</span>
     </button>
     <div id="listBody" class="accordion-body" style="display:flex;"></div>
@@ -169,9 +169,9 @@
         <p class="budget-hint" id="householdNote"></p>
       </div>
       <div class="settings-block">
-        <h3>今月の外食予算（家族の合計）</h3>
+        <h3>今月の家族の外食予算</h3>
         <div class="settings-goal">
-          <input id="goalInput" type="text" inputmode="numeric" class="numeric-input" placeholder="例：30000（円）">
+          <input id="goalInput" type="text" inputmode="numeric" class="numeric-input" placeholder="例：30000円">
           <button class="account-btn tappable" onclick="saveGoal()">保存</button>
           <button class="account-btn tappable" id="goalClearBtn" onclick="clearGoal()">解除</button>
         </div>
@@ -186,7 +186,7 @@
         <p class="budget-hint" style="margin-top:0;">お店に場面を付けると、おみくじの前に「いまどこ？」で絞れます。場面を付けないお店は、どの場面でも出ます。</p>
         <div id="areaChips" class="genre-chip-list"></div>
         <div class="genre-add-row">
-          <input id="newAreaInput" type="text" placeholder="新しい場面を追加（例：出張先）" maxlength="8">
+          <input id="newAreaInput" type="text" placeholder="新しい場面を追加　例：出張先" maxlength="8">
           <button class="add-btn tappable" onclick="addArea()">＋</button>
         </div>
         <p id="areaSettingsMsg" class="genre-settings-msg" style="display:none;"></p>

@@ -317,6 +317,7 @@
   .scene-chip.active small{color:#fff;opacity:.85;}
   .area-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .area-pick-label{font-size:12px;color:var(--c-sub);width:100%;}
+  .area-pick-label small{font-size:11px;font-weight:400;margin-left:8px;}
   .area-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--c-paper);border:1px solid var(--c-line);color:var(--c-sub);}
   .set-acc{border-top:1px solid var(--c-line);padding:0;}
   .set-acc:first-child{border-top:0;}

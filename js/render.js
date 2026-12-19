@@ -20,7 +20,7 @@
             ${resultName.branch ? `<span class="branch">${esc(resultName.branch)}</span>` : ''}
             <span class="genre">${esc(result.genre)}</span>
             ${resultWhy ? `<span class="why">${esc(resultWhy)}</span>` : ''}
-            ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? `（家族 ¥${partyTotal(result.budget).toLocaleString()}）` : ''}</span>` : ''}
+            ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? ` ・ 家族 ¥${partyTotal(result.budget).toLocaleString()}` : ''}</span>` : ''}
           </div>
           <div class="reveal-actions">
             <button class="btn-confirm tappable" onclick="confirmVisit()">✔ ここに決めた</button>
@@ -36,7 +36,7 @@
     }else{
       let msg;
       if(list.length > 0){
-        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? `（${excludedGenres.size}ジャンルを除外中）` : '') + (selectedTiers.size > 0 ? `（価格帯：${[...selectedTiers].join('・')}）` : '') + (activeArea ? `（場面：${esc(activeArea)}）` : '');
+        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? ` ・ ${excludedGenres.size}ジャンル除外中` : '') + (selectedTiers.size > 0 ? ` ・ 価格帯：${[...selectedTiers].join('・')}` : '') + (activeArea ? ` ・ 場面：${esc(activeArea)}` : '');
       }else if(state.stores.length > 0){
         msg = 'いまの条件に合うお店がありません。場面・ジャンル・価格帯の絞り込みを外してみましょう';
       }else{
@@ -113,7 +113,7 @@
 
   function renderList(){
     renderSampleBanner();
-    document.getElementById('listTitle').textContent = `登録店一覧（${state.stores.length}）`;
+    document.getElementById('listTitle').textContent = `登録店一覧 ・ ${state.stores.length}件`;
     const body = document.getElementById('listBody');
     if(state.stores.length === 0){
       body.innerHTML = `<p class="empty-text">まだお店が登録されていません</p>`;
@@ -128,7 +128,7 @@
             <input id="edit-name-${esc(s.id)}" type="text" value="${esc(s.name)}" placeholder="店名">
             <select id="edit-genre-${esc(s.id)}">${genreOptionsHtml(s.genre)}</select>
             <input id="edit-budget-${esc(s.id)}" type="text" inputmode="numeric" class="numeric-input" value="${esc(s.budget || '')}" placeholder="1人あたりの予算（円）">
-            ${state.areas.length ? `<div id="edit-areas-${esc(s.id)}" class="area-pick"><span class="area-pick-label">場面（付けなければ、どこでも出ます）</span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
+            ${state.areas.length ? `<div id="edit-areas-${esc(s.id)}" class="area-pick"><span class="area-pick-label">場面<small>付けなければ、どこでも出ます</small></span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
             <div class="store-edit-actions">
               <button class="btn-save-edit tappable" onclick="saveEdit('${jsArg(s.id)}')">保存</button>
               <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>

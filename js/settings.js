@@ -91,7 +91,7 @@
     const wrap = document.getElementById('filterPanel');
     wrap.style.display = state.stores.length === 0 ? 'none' : 'block';
     const n = selectedTiers.size + excludedGenres.size;
-    document.getElementById('filterTitle').textContent = '🎯 今日の絞り込み' + (n ? '（条件あり）' : '');
+    document.getElementById('filterTitle').textContent = '🎯 今日の絞り込み' + (n ? ' ・ 条件あり' : '');
   }
   /* ---- Pro・登録枠の共通設定（起動時の描画より前に必要なので、ここに置く） ---- */
   // 有料機能がそろうまで、購入ボタンと上限は出さない。テストするときだけ localStorage.setItem('meshi-pro-ui','1') で有効化。
@@ -150,7 +150,7 @@
     if(!state.areas.length){ el.style.display = 'none'; return; }
     addAreas = new Set([...addAreas].filter(a => state.areas.includes(a)));
     el.style.display = '';
-    el.innerHTML = `<span class="area-pick-label">場面（付けなければ、どこでも出ます）</span>` + state.areas.map(a =>
+    el.innerHTML = `<span class="area-pick-label">場面<small>付けなければ、どこでも出ます</small></span>` + state.areas.map(a =>
       `<button type="button" class="scene-chip tappable${addAreas.has(a) ? ' active' : ''}" onclick="toggleAddArea('${jsArg(a)}')">${esc(a)}</button>`).join('');
   }
   function toggleAddArea(a){
@@ -188,7 +188,7 @@
     haptic('heavy');
     document.getElementById('areaSettingsMsg').style.display = 'none';
     renderAll();
-    showToast(`場面「${a}」を削除しました` + (used ? `（${used}店のタグも外れました）` : ''));
+    showToast(`場面「${a}」を削除しました` + (used ? `。${used}店のタグも外れました` : ''));
   }
 
   function renderAll(){
