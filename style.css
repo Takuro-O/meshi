@@ -13,6 +13,7 @@
     --radius-m:16px;
     --radius-l:22px;
     --transition:0.18s ease;
+    --fade:0.18s;   /* 画面切り替え・ポップアップ背景のフェード時間。ここで調整 */
   }
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
   body{
@@ -98,7 +99,7 @@
   .settings-goal input{flex:1;min-width:0;}
   .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:999px;background:var(--c-ink);color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:mg-fade-up .25s ease-out;}
   .toast button{color:#FFD9A0;font-weight:700;font-size:14px;white-space:nowrap;padding:2px 4px;}
-  .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;}
+  .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;animation:mg-fade var(--fade) ease-out;}
   .sheet{width:100%;max-width:520px;background:var(--c-surface);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mg-fade-up .25s ease-out;}
   .sheet h2{margin:0;font-size:17px;color:var(--c-ink);}
   .sheet p{margin:0;font-size:13px;line-height:1.7;color:var(--c-sub);}
@@ -288,10 +289,11 @@
   @keyframes mg-rise{0%{transform:translateY(30px) scaleY(0.25);opacity:0;}100%{transform:translateY(-52px) scaleY(1);opacity:1;}}
   @keyframes mg-unfold{0%{transform:scaleY(0.35);opacity:0;}100%{transform:scaleY(1);opacity:1;}}
   @keyframes mg-stamp{0%{transform:rotate(-14deg) scale(0);opacity:0;}70%{transform:rotate(-14deg) scale(1.15);opacity:1;}100%{transform:rotate(-14deg) scale(1);opacity:1;}}
+  @keyframes mg-fade{0%{opacity:0;}100%{opacity:1;}}
   @keyframes mg-fade-up{0%{opacity:0;transform:translateY(10px);}100%{opacity:1;transform:translateY(0);}}
 
   @media (prefers-reduced-motion: reduce){
-    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions{animation:none !important;}
+    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions,.tab-page.active,.sheet-backdrop{animation:none !important;}
   }
   .account-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
   .account-info{font-size:13px;color:var(--c-sub);word-break:break-all;}
@@ -335,6 +337,7 @@
   .backup-row .account-btn{flex:1;min-height:44px;}
   .tab-page{display:none;flex-direction:column;gap:20px;}
   .tab-page.active{display:flex;}
+  .tab-page.active{animation:mg-fade var(--fade) ease-out;}
   .tab-title{font-size:22px;font-weight:900;color:var(--c-ink);padding:4px 2px 0;}
   .tab-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;background:rgba(251,249,244,.96);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--c-line);padding-bottom:env(safe-area-inset-bottom);}
   .tab-btn{flex:1;max-width:108px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:var(--c-sub);}
