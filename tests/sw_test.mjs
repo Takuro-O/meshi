@@ -50,6 +50,6 @@ ck('offline reload quick (no long hang)', Date.now() - t0 < 6000);
 ck('offline: app UI rendered', await pg.evaluate(() => document.body.innerText.length > 50));
 
 // 古いキャッシュ名は掃除される（新しい版のSWが activate すると meshi-v1 以外を消す）
-ck('only current cache remains', await pg.evaluate(async () => (await caches.keys()).every(k => k === 'meshi-v1')));
+ck('only current caches remain (app + fonts)', await pg.evaluate(async () => (await caches.keys()).every(k => k === 'meshi-v1' || k === 'meshi-fonts-v1')));
 await b.close(); other.close();
 console.log(`${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);
