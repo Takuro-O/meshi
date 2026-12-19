@@ -14,14 +14,14 @@
     back.id = 'slotsSheet';
     let inner;
     if(!session){
-      inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
-        <p>無料で登録できるのは ${FREE_STORES} 件までです。ログインすると、枠を追加できます（10件ごとに100円・買い切り）。</p>
+      inner = `<h2>登録枠がいっぱいです</h2>
+        <p>無料で登録できるのは ${FREE_STORES} 件までです。ログインすると、枠を追加できます。枠は10件ごとに100円の買い切りです。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="closeSlotsSheet();openAccountPanel()">ログインする</button>
           <button class="text tappable" onclick="closeSlotsSheet()">閉じる</button>
         </div>`;
     }else if(billing && billing.slotsEnabled){
-      inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
+      inner = `<h2>登録枠がいっぱいです</h2>
         <p>枠を追加できます。買い切りで、期限はありません。</p>
         <div class="sheet-actions">
           <button class="primary tappable" onclick="buySlots(1,this)">+10件　100円</button>
@@ -30,7 +30,7 @@
           <button class="text tappable" onclick="closeSlotsSheet()">閉じる</button>
         </div>`;
     }else{
-      inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
+      inner = `<h2>登録枠がいっぱいです</h2>
         <p>枠の追加は準備中です。</p>
         <div class="sheet-actions"><button class="text tappable" onclick="closeSlotsSheet()">閉じる</button></div>`;
     }
@@ -84,7 +84,7 @@
     box.style.display = '';
     if(billing.pro){
       const endLine = billing.cancelAtPeriodEnd
-        ? (billing.periodEnd ? `${fmtDate(billing.periodEnd)} で終了します（解約済み）。それまでは使えます。` : '解約済みです。期間の終わりまで使えます。')
+        ? (billing.periodEnd ? `解約済みです。${fmtDate(billing.periodEnd)} まで使えます。` : '解約済みです。期間の終わりまで使えます。')
         : (billing.periodEnd ? `次回の更新日：${fmtDate(billing.periodEnd)}` : '');
       box.innerHTML = `<h3>✨ Pro をご利用中</h3>
         <p>お店の登録枠 +10件 が付いています。</p>
@@ -144,7 +144,7 @@
       const before = extraSlots();
       for(let i = 0; i < 6; i++){
         await loadBilling();
-        if(extraSlots() > before){ showToast(`登録枠が増えました（あと ${slotsLeft()} 件）`); return; }
+        if(extraSlots() > before){ showToast(`登録枠が増えました。あと ${slotsLeft()} 件登録できます`); return; }
         await new Promise(r => setTimeout(r, 2000));
       }
       showToast('反映に時間がかかっています。少ししてから、もう一度開いてください');

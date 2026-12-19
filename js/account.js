@@ -11,7 +11,7 @@
     updateAccountUI();
     renderGoogleButton();
     if(expired){
-      showToast('ログインの有効期限が切れました。設定からもう一度ログインしてください（データはこの端末に残っています）', null, null, 8000);
+      showToast('ログインの有効期限が切れました。設定からもう一度ログインしてください。データはこの端末に残っています', null, null, 8000);
     }
   }
 

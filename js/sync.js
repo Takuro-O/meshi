@@ -159,7 +159,7 @@
       if(!done) throw new Error('conflict');   // 他の端末と更新が重なり続けた。「同期済み」とは表示しない
       setSyncStatus('同期済み ' + new Date().toLocaleTimeString('ja-JP', { hour:'2-digit', minute:'2-digit' }));
     }catch(e){
-      setSyncStatus('同期できませんでした。通信を確認してください（データはこの端末に保存されています）', true);
+      setSyncStatus('同期できませんでした。通信を確認してください。データはこの端末に保存されています', true);
     }finally{
       syncing = false;
     }
