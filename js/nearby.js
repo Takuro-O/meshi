@@ -83,8 +83,8 @@
       </div>`).join('');
     openNearbySheet(`
       <h2>${keyword ? esc(keyword) + ' ・ ' : ''}近くのお店（約1km以内）</h2>
-      <p>評価が高く、口コミの多いお店だけを出しています。気に入った店を「登録」してください。</p>
-      ${places.length ? `<div class="nearby-list">${items}</div>` : '<p>条件に合うお店が見つかりませんでした。キーワードを変えるか、場所を変えてお試しください。（評価3.5以上・口コミ30件以上のお店のみ表示）</p>'}
+      <p>口コミで評判のお店を、近くから探しました。気になったら「登録」して、メシくじに入れましょう。</p>
+      ${places.length ? `<div class="nearby-list">${items}</div>` : '<p>ぴったりのお店が見つかりませんでした…。キーワードを変えるか、少し場所を移動して、もう一度試してみてください。（評価3.5以上・口コミ30件以上のお店だけを表示しています）</p>'}
       <p>今月の残り：${Number(remaining)}回</p>
       <div class="sheet-actions"><button class="secondary tappable" onclick="openNearbyChooser()">条件を変えて探す</button><button class="text tappable" onclick="closeNearby()">閉じる</button></div>`);
   }
