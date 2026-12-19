@@ -6,3 +6,6 @@
 - `sw_test`（Service Worker）は、ローカルの http サーバー（localhost）を立てて、実際に登録・更新・オフライン起動を確かめます。
 - サーバーのテスト（`billing_test`, `slots_test`, `nearby_test`）は Node 22 の `node:sqlite` で、D1 の代わりのデータベースを使います。Stripe と Google の呼び出しは、モックです。
 - 実際の Stripe・Google との通信は、このテストでは確かめられません。本番の前に、実機で確認してください。
+- 画面のテストは、本番と同じ URL（https://takuro-o.github.io/meshi/）で取りに来たファイルを、`_site.mjs` の `staticFor` で手元のファイル（index.html・style.css・js/*.js）から返します。コード内の文字列を調べるテストは `appSource()`（index.html と js/*.js を連結）を使います。
+- `scripts_test` は、js/ のファイルの読み込み順で、読み込み時に実行される処理がまだ読み込まれていないファイルの関数を呼んでいないか（ファイル分割で壊れていないか）と、オフライン保存の一覧との食い違いを確かめます。
+- `slots_ui.mjs` は名前が `_test` で終わりませんが、画面のテストです。`node tests/slots_ui.mjs` で実行します。

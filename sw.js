@@ -2,7 +2,7 @@
 // 方針: 自分のサイトのファイルは「通信できれば必ず最新を取り、だめなときだけ保存分を使う」（network-first）。
 // そのため、更新を出しても古い画面が残り続けない。API・Google・Stripe など別ドメインの通信には一切関与しない。
 const CACHE = 'meshi-v1';
-const PRECACHE = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const PRECACHE = ['./', 'index.html', 'style.css', 'js/data.js', 'js/stores.js', 'js/gacha.js', 'js/visit.js', 'js/util.js', 'js/render.js', 'js/report.js', 'js/share.js', 'js/ui.js', 'js/settings.js', 'js/nearby.js', 'js/sync.js', 'js/billing.js', 'js/account.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const NETWORK_TIMEOUT_MS = 4000; // 電波が悪いとき、これ以上待たず保存分を出す
 
 self.addEventListener('install', (event) => {

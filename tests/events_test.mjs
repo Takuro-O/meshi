@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { appSource } from './_site.mjs';
 import { readFileSync } from 'node:fs';
 const mod = await import(new URL('../worker/index.js', import.meta.url).href);
 const sdb = new DatabaseSync(':memory:');
@@ -42,7 +43,7 @@ await post({name:'spin',did:'0123456789abcdef'});
 ck('cap: new device not added past limit',sdb.prepare('SELECT COUNT(*) c FROM active_devices').get().c===before);
 ck('cap: events still counted',cnt('spin')>=3);
 // every client-side event name is accepted by the server
-const client=readFileSync(new URL('../index.html', import.meta.url),'utf8');
+const client=appSource();
 const names=new Set([...client.matchAll(/track\('([a-z_]+)'\)/g)].map(m=>m[1]));
 ['tab_stores','tab_log','tab_settings'].forEach(n=>names.add(n));
 const bad=[];for(const n of names){const x=await post({name:n,did:D1});if(x.s!==204)bad.push(n);}

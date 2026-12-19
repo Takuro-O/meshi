@@ -65,7 +65,7 @@ ck('return: param removed', !p.url().includes('billing='));
 // 10 nearby add -> placeId + addr in route
 p = await page({stores:3, session:true, status:{enabled:true,slotsEnabled:true,extraSlots:0,pro:false}});
 await p.evaluate(()=>{const e=document.getElementById('addBody'); if(e) e.style.display='flex';});
-await p.click('.nearby-btn'); await p.waitForSelector('#nearbyAdd0'); await p.click('#nearbyAdd0'); await p.waitForTimeout(200);
+await p.click('.nearby-btn'); await p.click('text=指定なしで探す'); await p.waitForSelector('#nearbyAdd0'); await p.click('#nearbyAdd0'); await p.waitForTimeout(200);
 const st = await p.evaluate(()=>JSON.parse(localStorage.getItem('meshi-gacha-data')).stores.at(-1));
 ck('nearby: placeId+addr saved', st.placeId==='ChIJabc' && st.addr==='東京都千代田区1-1');
 const hrefs = await p.$$eval('a[href*="maps/dir"]', a=>a.map(x=>x.href));
@@ -74,6 +74,6 @@ ck('route url for manual store has none', hrefs.some(h=>!h.includes('destination
 // 11 nearby at cap
 p = await page({stores:30, session:true, status:{enabled:true,slotsEnabled:true,extraSlots:0,pro:false}});
 await p.evaluate(()=>{const e=document.getElementById('addBody'); if(e) e.style.display='flex';});
-await p.click('.nearby-btn'); await p.waitForSelector('#nearbyAdd0'); await p.click('#nearbyAdd0'); await p.waitForTimeout(200);
+await p.click('.nearby-btn'); await p.click('text=指定なしで探す'); await p.waitForSelector('#nearbyAdd0'); await p.click('#nearbyAdd0'); await p.waitForTimeout(200);
 ck('nearby at cap: not added, slots sheet', await cnt(p)===30 && !!(await p.$('#slotsSheet')));
 console.log(pass+' pass, '+fail+' fail'); await b.close();

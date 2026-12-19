@@ -1,10 +1,11 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { staticFor } from './_site.mjs';
 import { readFileSync } from 'node:fs';
 const html=readFileSync(new URL('../index.html', import.meta.url),'utf8');
 const b=await chromium.launch();let pass=0,fail=0;const ck=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
 const ctx=await b.newContext({viewport:{width:390,height:800}});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(String(e)));
 await pg.addInitScript(()=>localStorage.setItem('meshi-nudge-seen','1'));
-await pg.route('**/*',r=>{const u=r.request().url();if(u==='https://takuro-o.github.io/meshi/')return r.fulfill({status:200,contentType:'text/html',body:html});return r.abort();});
+await pg.route('**/*',r=>{const u=r.request().url();{const st=staticFor(u);if(st)return r.fulfill(st);}return r.abort();});
 await pg.goto('https://takuro-o.github.io/meshi/');await pg.waitForTimeout(300);
 const txt=s=>pg.locator(s).innerText();
 ck('guide shown when empty',await pg.locator('#resultArea .guide').count()===1);

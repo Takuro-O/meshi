@@ -30,7 +30,7 @@ await pg.evaluate(() => navigator.serviceWorker.ready);
 await pg.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {});
 ck('SW registered and controlling', await pg.evaluate(() => !!navigator.serviceWorker.controller));
 ck('title v1', (await pg.title()) === 'VER1');
-ck('precached core files', await pg.evaluate(async () => { const c = await caches.open('meshi-v1'); const ks = (await c.keys()).map(r => new URL(r.url).pathname); return ['/index.html','/style.css','/manifest.webmanifest','/icons/icon-192.png'].every(x => ks.includes(x)); }));
+ck('precached core files', await pg.evaluate(async () => { const c = await caches.open('meshi-v1'); const ks = (await c.keys()).map(r => new URL(r.url).pathname); return ['/index.html','/style.css','/js/data.js','/js/account.js','/manifest.webmanifest','/icons/icon-192.png'].every(x => ks.includes(x)); }));
 
 // 別ドメインへの通信には関与しない（保存もしない）
 await pg.evaluate(async (u) => { try { await fetch(u, { mode: 'no-cors' }); } catch(e){} }, `http://localhost:${PB}/api-like`);

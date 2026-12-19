@@ -1,4 +1,5 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { staticFor } from './_site.mjs';
 import { readFileSync } from 'node:fs';
 const html=readFileSync(new URL('../index.html', import.meta.url),'utf8');
 const b=await chromium.launch();
@@ -8,7 +9,7 @@ async function mk(url='https://takuro-o.github.io/meshi/'){
   pg.events=[];pg.errs=[];pg.on('pageerror',e=>pg.errs.push(String(e)));
   await pg.addInitScript(()=>localStorage.setItem('meshi-nudge-seen','1'));
   await pg.route('**/*',async r=>{const u=r.request().url();
-    if(u==='https://takuro-o.github.io/meshi/'||u==='https://takuro-o.github.io/meshi/index.html')return r.fulfill({status:200,contentType:'text/html',body:html});
+    {const st=staticFor(u);if(st)return r.fulfill(st);}
     if(u.includes('meshi-api.takstore.workers.dev/event')){pg.events.push({body:r.request().postData(),ct:r.request().headers()['content-type'],method:r.request().method()});return r.fulfill({status:204,body:''});}
     if(u.includes('meshi-api')||/fonts\.g|accounts\.google|gstatic/.test(u))return r.abort();
     return r.abort();});
