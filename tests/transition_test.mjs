@@ -17,9 +17,13 @@ ck('切り替え後は不透明で表示される', await pg.evaluate(() => new 
 ck('他のタブは非表示のまま', await pg.evaluate(() => getComputedStyle(document.getElementById('tab-home')).display === 'none'));
 await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'sheet-backdrop'; d.id = 'x'; document.body.appendChild(d); });
 ck('ポップアップ背景にフェードが付く', (await anim(pg, '#x')) === 'mg-fade');
+await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'sheet'; d.id = 'sh'; document.getElementById('x').appendChild(d); });
+ck('シートは下からスライドして出る', (await anim(pg, '#sh')) === 'mg-sheet-up');
 ck('page errors none', pg.errs.length === 0);
 pg = await open(true);
 await pg.evaluate(() => { showTab('log'); const d = document.createElement('div'); d.className = 'sheet-backdrop'; d.id = 'x'; document.body.appendChild(d); });
 ck('動きを減らす設定ではフェードしない（タブ）', (await anim(pg, '#tab-log.active')) === 'none');
 ck('動きを減らす設定ではフェードしない（背景）', (await anim(pg, '#x')) === 'none');
+await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'sheet'; d.id = 'sh'; document.getElementById('x').appendChild(d); });
+ck('動きを減らす設定ではシートも動かない', (await anim(pg, '#sh')) === 'none');
 await b.close(); console.log(`${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);

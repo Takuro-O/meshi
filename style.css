@@ -100,7 +100,7 @@
   .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:999px;background:var(--c-ink);color:#fff;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);animation:mg-fade-up .25s ease-out;}
   .toast button{color:#FFD9A0;font-weight:700;font-size:14px;white-space:nowrap;padding:2px 4px;}
   .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;animation:mg-fade var(--fade) ease-out;}
-  .sheet{width:100%;max-width:520px;background:var(--c-surface);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mg-fade-up .25s ease-out;}
+  .sheet{width:100%;max-width:520px;background:var(--c-surface);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mg-sheet-up .3s cubic-bezier(.22,.9,.3,1);}
   .sheet h2{margin:0;font-size:17px;color:var(--c-ink);}
   .sheet p{margin:0;font-size:13px;line-height:1.7;color:var(--c-sub);}
   .sheet-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px;}
@@ -290,10 +290,11 @@
   @keyframes mg-unfold{0%{transform:scaleY(0.35);opacity:0;}100%{transform:scaleY(1);opacity:1;}}
   @keyframes mg-stamp{0%{transform:rotate(-14deg) scale(0);opacity:0;}70%{transform:rotate(-14deg) scale(1.15);opacity:1;}100%{transform:rotate(-14deg) scale(1);opacity:1;}}
   @keyframes mg-fade{0%{opacity:0;}100%{opacity:1;}}
+  @keyframes mg-sheet-up{0%{transform:translateY(100%);}100%{transform:translateY(0);}}
   @keyframes mg-fade-up{0%{opacity:0;transform:translateY(10px);}100%{opacity:1;transform:translateY(0);}}
 
   @media (prefers-reduced-motion: reduce){
-    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions,.tab-page.active,.sheet-backdrop{animation:none !important;}
+    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions,.tab-page.active,.sheet-backdrop,.sheet{animation:none !important;}
   }
   .account-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
   .account-info{font-size:13px;color:var(--c-sub);word-break:break-all;}

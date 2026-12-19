@@ -45,7 +45,7 @@
     back.addEventListener('click', (e) => { if(e.target === back) closeAmountSheet(); });
     document.body.appendChild(back);
     const input = document.getElementById('amountInput');
-    if(input) setTimeout(() => input.focus(), 50);
+    if(input) setTimeout(() => input.focus(), 320)   // シートが出きってからキーボードを出す（同時だとガタつく）;
   }
   function saveAmount(histId){
     const h = state.history.find(x => x.id === histId);
