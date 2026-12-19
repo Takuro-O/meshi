@@ -293,7 +293,7 @@
   @keyframes mg-fade-up{0%{opacity:0;transform:translateY(10px);}100%{opacity:1;transform:translateY(0);}}
 
   @media (prefers-reduced-motion: reduce){
-    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions,.tab-page.active,.sheet-backdrop,.sheet{animation:none !important;}
+    .mikuji-box.shaking,.slip-rising,.slip-card,.hanko,.reveal-actions,.tab-page.active,.sheet-backdrop,.sheet,.accordion-body,.set-acc-body{animation:none !important;}
   }
   .account-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
   .account-info{font-size:13px;color:var(--c-sub);word-break:break-all;}
@@ -328,6 +328,8 @@
   .set-acc-sum{flex:1;min-width:0;text-align:right;font-size:12px;color:var(--c-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .set-acc[open]>summary .set-acc-sum{visibility:hidden;}
   .set-acc-body{display:flex;flex-direction:column;gap:18px;padding:2px 0 14px;}
+  /* 開いたときに、ふわっと出す（displayの切り替えにアニメーションを付ける）。閉じるときは従来どおり即座 */
+  .accordion-body,.set-acc[open]>.set-acc-body{animation:mg-fade-up var(--fade) ease-out;}
   .stats-foot{justify-content:center;align-items:center;margin:12px 16px 0;}
   .stats-opt{display:flex;align-items:flex-start;gap:8px;margin-top:14px;font-size:12px;color:var(--c-sub);line-height:1.5;}
   .stats-opt input{margin-top:3px;width:18px;height:18px;flex:none;}
