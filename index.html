@@ -2661,5 +2661,17 @@
   document.getElementById('statsChk').checked = statsOn();
   track('app_open');
 </script>
+<script>
+/* Service Worker: オフライン起動用。https または localhost のときだけ登録（file:// では何もしない） */
+if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      reg.update().catch(() => {});
+      // ホーム画面から開いたままのアプリが前面に戻ったときも、新しい版がないか確認する
+      document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
