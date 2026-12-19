@@ -1,4 +1,5 @@
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { staticFor } from './_site.mjs';
 import { readFileSync } from 'node:fs';
 const html=readFileSync(new URL('../index.html', import.meta.url),'utf8');
 const b=await chromium.launch();let pass=0,fail=0;const ck=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
@@ -8,7 +9,7 @@ async function mk(handler,{session=true}={}){
   pg.calls=[];pg.dialogs=0;pg.errs=[];pg.on('dialog',d=>{pg.dialogs++;d.dismiss()});pg.on('pageerror',e=>pg.errs.push(String(e)));
   await pg.addInitScript(([s,on])=>{localStorage.setItem('meshi-nudge-seen','1');if(on)localStorage.setItem('meshi-session',s);},[SESSION,session]);
   await pg.route('**/*',async r=>{const u=r.request().url();const m=r.request().method();
-    if(u==='https://takuro-o.github.io/meshi/')return r.fulfill({status:200,contentType:'text/html',body:html});
+    {const st=staticFor(u);if(st)return r.fulfill(st);}
     if(u.includes('meshi-api.takstore.workers.dev')){const path=new URL(u).pathname;pg.calls.push(m+' '+path);return handler(r,path,m,pg);}
     return r.abort();});
   await pg.goto('https://takuro-o.github.io/meshi/');await pg.waitForTimeout(500);return pg;}
