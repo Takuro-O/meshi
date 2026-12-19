@@ -36,7 +36,7 @@
     back.id = 'amountSheet';
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="金額">
       <h2>${cur > 0 ? '金額を直す' : '金額を入れる'}</h2>
-      <p>${esc(h.name)} で払った、家族ぜんぶの合計（円）を入れてください。</p>
+      <p>${esc(h.name)} の支払い合計（家族全員分・円）</p>
       <input id="amountInput" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="例：2400" value="${cur > 0 ? Number(cur) : ''}" style="padding:12px;border:1px solid var(--c-line);border-radius:12px;font-size:16px;">
       <div class="sheet-actions">
         <button class="primary tappable" onclick="saveAmount('${jsArg(histId)}')">記録する</button>
