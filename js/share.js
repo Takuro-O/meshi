@@ -40,9 +40,11 @@
   function sanitizeImport(d){
     const str = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
     const num = (v) => (Number.isFinite(v) ? v : 0);
+    // IDは画面の属性やonclickに入るので、英数字・_・- だけにする（同じ変換を店と履歴の参照の両方に掛けるので、つながりは保たれる）
+    const safeId = (v) => str(String(v == null ? '' : v), 40).replace(/[^A-Za-z0-9_-]/g, '_');
     const seen = new Set();
     const stores = (Array.isArray(d.stores) ? d.stores : []).slice(0, 1000).filter(s => s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim()).map(s => {
-      let id = str(String(s.id == null ? '' : s.id), 40) || uid();
+      let id = safeId(s.id) || uid();
       while(seen.has(id)) id = uid();
       seen.add(id);
       return {
@@ -56,10 +58,10 @@
     });
     const hseen = new Set();
     const history = (Array.isArray(d.history) ? d.history : []).slice(0, HISTORY_MAX).filter(h => h && typeof h === 'object' && typeof h.name === 'string' && typeof h.date === 'string' && !Number.isNaN(new Date(h.date).getTime())).map(h => {
-      let id = str(String(h.id == null ? '' : h.id), 40) || uid();
+      let id = safeId(h.id) || uid();
       while(hseen.has(id)) id = uid();
       hseen.add(id);
-      const out = { id, storeId: str(String(h.storeId == null ? '' : h.storeId), 40), name: str(h.name, 100), genre: str(h.genre, 20), date: h.date, tier: str(h.tier, 4), budget: Math.max(0, num(h.budget)) };
+      const out = { id, storeId: safeId(h.storeId), name: str(h.name, 100), genre: str(h.genre, 20), date: h.date, tier: str(h.tier, 4), budget: Math.max(0, num(h.budget)) };
       if(Number.isFinite(h.total)) out.total = Math.max(0, Math.round(h.total));
       if(h.actual) out.actual = true;
       if(Number.isFinite(h.editedAt)) out.editedAt = h.editedAt;

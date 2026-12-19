@@ -48,7 +48,7 @@
             <div class="decided-sub">${esc(decided.sub)}</div>
             <div class="decided-actions">
               <a class="btn-route tappable" href="${esc(decided.url)}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルートを開く</a>
-              ${decided.histId && decided.total ? `<button class="btn-route tappable" onclick="openAmountSheet('${decided.histId}', false)">金額を直す</button>` : ''}
+              ${decided.histId && decided.total ? `<button class="btn-route tappable" onclick="openAmountSheet('${jsArg(decided.histId)}', false)">金額を直す</button>` : ''}
               <button class="btn-skip-link tappable" onclick="closeDecided()">閉じる</button>
             </div>
           </div>`;
@@ -121,12 +121,12 @@
         return `
         <div class="store-row">
           <div class="store-edit">
-            <input id="edit-name-${s.id}" type="text" value="${esc(s.name)}" placeholder="店名">
-            <select id="edit-genre-${s.id}">${genreOptionsHtml(s.genre)}</select>
-            <input id="edit-budget-${s.id}" type="text" inputmode="numeric" class="numeric-input" value="${s.budget || ''}" placeholder="1人あたりの予算（円）">
-            ${state.areas.length ? `<div id="edit-areas-${s.id}" class="area-pick"><span class="area-pick-label">場面（付けなければ、どこでも出ます）</span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
+            <input id="edit-name-${esc(s.id)}" type="text" value="${esc(s.name)}" placeholder="店名">
+            <select id="edit-genre-${esc(s.id)}">${genreOptionsHtml(s.genre)}</select>
+            <input id="edit-budget-${esc(s.id)}" type="text" inputmode="numeric" class="numeric-input" value="${esc(s.budget || '')}" placeholder="1人あたりの予算（円）">
+            ${state.areas.length ? `<div id="edit-areas-${esc(s.id)}" class="area-pick"><span class="area-pick-label">場面（付けなければ、どこでも出ます）</span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
             <div class="store-edit-actions">
-              <button class="btn-save-edit tappable" onclick="saveEdit('${s.id}')">保存</button>
+              <button class="btn-save-edit tappable" onclick="saveEdit('${jsArg(s.id)}')">保存</button>
               <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
             </div>
           </div>
@@ -138,7 +138,7 @@
       const tierLeft = tierCooldownLeft(s);
       const tier = s.tier;
       const stars = [1,2,3,4,5].map(i =>
-        `<span class="star tappable${i<=(s.favorite||0)?' filled':''}" onclick="setFavorite('${s.id}',${i})">★</span>`
+        `<span class="star tappable${i<=(s.favorite||0)?' filled':''}" onclick="setFavorite('${jsArg(s.id)}',${i})">★</span>`
       ).join('');
 
       let cooldownHtml = '';
@@ -156,20 +156,20 @@
           <span class="name">${esc(s.name)}</span>
           <div class="store-row-actions">
             <a class="icon-btn map tappable" href="${esc(routeUrl(s))}" target="_blank" rel="noopener noreferrer" aria-label="ルートを検索" onclick="track('route_click')">🧭</a>
-            <button class="icon-btn edit tappable" onclick="startEdit('${s.id}')">✏️</button>
-            <button class="icon-btn del tappable" onclick="removeStore('${s.id}')">🗑</button>
+            <button class="icon-btn edit tappable" onclick="startEdit('${jsArg(s.id)}')">✏️</button>
+            <button class="icon-btn del tappable" onclick="removeStore('${jsArg(s.id)}')">🗑</button>
           </div>
         </div>
         <div class="store-row-sub">
         <div class="store-row-meta">
-          <span class="nw"><span class="tier-dot ${tier}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? '/人' : '') : '予算未設定'} ・ ${s.visits}回</span>
+          <span class="nw"><span class="tier-dot ${tier}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? '/人' : '') : '予算未設定'} ・ ${Number(s.visits) || 0}回</span>
           ${s.budget && partyFactor() !== 1 ? `<span>家族 ¥${partyTotal(s.budget).toLocaleString()}</span>` : ''}
           ${storeAreas(s).filter(a => state.areas.includes(a)).map(a => `<span class="area-tag">${esc(a)}</span>`).join('')}
         </div>
         <span class="stars" role="group" aria-label="好み">${stars}</span>
         </div>
         ${cooldownHtml}
-        ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${s.id}')" title="タップで元に戻す">「引き直す」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
+        ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${jsArg(s.id)}')" title="タップで元に戻す">「引き直す」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
       </div>`;
     }).join('');
   }
@@ -187,7 +187,7 @@
       const dateStr = d.toLocaleDateString('ja-JP', { month:'short', day:'numeric' });
       const amt = histAmount(h);
       const amtLabel = amt > 0 ? (h.actual ? '¥' : '約¥') + amt.toLocaleString() : '金額なし';
-      return `<div class="hist-row"><span class="name">${esc(h.name)}${h.genre ? `<span class="genre-txt">${esc(h.genre)}</span>` : ''}</span><button class="hist-amt tappable${amt > 0 ? '' : ' none'}" onclick="openAmountSheet('${esc(h.id)}', false)" aria-label="金額を直す">${amtLabel}</button><span class="date">${dateStr}</span></div>`;
+      return `<div class="hist-row"><span class="name">${esc(h.name)}${h.genre ? `<span class="genre-txt">${esc(h.genre)}</span>` : ''}</span><button class="hist-amt tappable${amt > 0 ? '' : ' none'}" onclick="openAmountSheet('${jsArg(h.id)}', false)" aria-label="金額を直す">${amtLabel}</button><span class="date">${dateStr}</span></div>`;
     }).join('') + (!histShowAll && state.history.length > 30 ? `<button class="text tappable" style="padding:10px;font-size:13px;color:var(--c-sub);" onclick="histShowAll=true;renderHistory()">さらに表示（残り${state.history.length - 30}件）</button>` : '');
   }
 

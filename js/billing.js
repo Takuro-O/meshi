@@ -51,7 +51,7 @@
     if(btn) btn.disabled = true;
     try{
       const r = await api('/billing/slots-checkout', { method: 'POST', body: JSON.stringify({ units }) });
-      if(r.status === 200 && r.body && r.body.url){ location.href = r.body.url; return; }
+      if(r.status === 200 && r.body && isSafeRedirect(r.body.url)){ location.href = r.body.url; return; }
       if(r.status === 401){ closeSlotsSheet(); logout(true); return; }
       showToast(r.status === 503 ? '準備中です。もうしばらくお待ちください' : '決済画面を開けませんでした。もう一度お試しください');
     }catch(e){
@@ -106,7 +106,7 @@
     if(btn) btn.disabled = true;
     try{
       const r = await api('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) });
-      if(r.status === 200 && r.body && r.body.url){ location.href = r.body.url; return; }
+      if(r.status === 200 && r.body && isSafeRedirect(r.body.url)){ location.href = r.body.url; return; }
       if(r.status === 409){ showToast('すでに Pro です'); await loadBilling(); return; }
       if(r.status === 401){ logout(true); return; }
       showToast(r.status === 503 ? '準備中です。もうしばらくお待ちください' : '決済画面を開けませんでした。もう一度お試しください');
@@ -121,7 +121,7 @@
     if(btn) btn.disabled = true;
     try{
       const r = await api('/billing/portal', { method: 'POST', body: '{}' });
-      if(r.status === 200 && r.body && r.body.url){ location.href = r.body.url; return; }
+      if(r.status === 200 && r.body && isSafeRedirect(r.body.url)){ location.href = r.body.url; return; }
       showToast('管理画面を開けませんでした。もう一度お試しください');
     }catch(e){
       showToast('通信できませんでした。電波の良い場所でお試しください');
