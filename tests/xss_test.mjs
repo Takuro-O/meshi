@@ -69,6 +69,20 @@ ck('import: history still points at its own store', imported.sids.every(x => imp
 ck('import: nothing dropped', imported.n === 3);
 await pg.context().close();
 
+// 4b) 近くのお店の検索結果に、タグ入りの店名・住所・ジャンルが来ても、タグとして解釈されない（店名を2行に分ける処理も含む）
+{
+  const p = await open({ stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: ['ラーメン'], areas: ['家'], monthlyBudget: null, household: { adults: 1, children: 0 } });
+  await p.evaluate(() => renderNearby([
+    { id: 'a', name: '<img src=x onerror="window.__pwn=7"> 渋谷店', genre: '<b>x</b>', address: '<script>window.__pwn=8</script>', rating: 4.2, reviews: 100, openNow: true },
+    { id: 'b', name: '普通のラーメン 新宿店', genre: 'ラーメン', address: '東京都', rating: 4, reviews: 50, openNow: null },
+  ], 5, '<i>kw</i>'));
+  await p.waitForTimeout(150);
+  ck('nearby: tags in name/address/genre/keyword are shown as text', await p.evaluate(() => !document.querySelector('#nearbySheet img, #nearbySheet script, #nearbySheet b, #nearbySheet i')) && (await pwn(p)) === 0);
+  ck('nearby: name and branch on separate lines', await p.evaluate(() => { const n = [...document.querySelectorAll('#nearbySheet .nearby-item')][1]; return n.querySelector('.nearby-name').textContent === '普通のラーメン' && n.querySelector('.nearby-branch').textContent === '新宿店'; }));
+  ck('nearby: 「日本、」が住所の頭から消える（登録する住所は元のまま）', await p.evaluate(() => { renderNearby([{ id: 'z', name: '店 渋谷店', genre: 'ラーメン', address: '日本、東京都渋谷区1-2-3', rating: 4, reviews: 50, openNow: null }], 3, ''); const t = document.querySelector('#nearbySheet .nearby-item').textContent; return t.includes('東京都渋谷区1-2-3') && !t.includes('日本、') && nearbyPlaces[0].address === '日本、東京都渋谷区1-2-3'; }));
+  await p.context().close();
+}
+
 // 5) 課金などの飛び先URLは https のものだけを開く
 const urlOk = await (async () => {
   const p = await open({ stores: [], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: ['ラーメン'], areas: ['家'], monthlyBudget: null, household: { adults: 1, children: 0 } });

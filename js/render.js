@@ -10,12 +10,14 @@
       resultArea.innerHTML = `<div class="slip-rising"></div>`;
     }else if(phase === 'revealed' && result){
       const tier = result.tier;
+      const resultName = splitStoreName(result.name);   // ○○店は2行目に
       resultArea.innerHTML = `
         <div class="reveal-wrap">
           <div class="slip-card">
             <div class="hanko">${TIER_MARK[tier] || '並'}</div>
             <span class="fortune">${esc(resultPhrase)}</span>
-            <span class="name mg-display">${esc(result.name)}</span>
+            <span class="name mg-display">${esc(resultName.main)}</span>
+            ${resultName.branch ? `<span class="branch">${esc(resultName.branch)}</span>` : ''}
             <span class="genre">${esc(result.genre)}</span>
             ${resultWhy ? `<span class="why">${esc(resultWhy)}</span>` : ''}
             ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? `（家族 ¥${partyTotal(result.budget).toLocaleString()}）` : ''}</span>` : ''}
@@ -41,10 +43,12 @@
         msg = '行きたいお店を登録すると、おみくじで今日の一軒を決めます';
       }
       if(decided){
+        const decidedName = splitStoreName(decided.name);
         resultArea.innerHTML = `
           <div class="decided">
             <div class="decided-title">✔ 決まり！いってらっしゃい</div>
-            <div class="decided-name mg-display">${esc(decided.name)}</div>
+            <div class="decided-name mg-display">${esc(decidedName.main)}</div>
+            ${decidedName.branch ? `<div class="decided-branch">${esc(decidedName.branch)}</div>` : ''}
             <div class="decided-sub">${esc(decided.sub)}</div>
             <div class="decided-actions">
               <a class="btn-route tappable" href="${esc(decided.url)}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルートを開く</a>
