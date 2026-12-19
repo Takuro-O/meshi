@@ -52,7 +52,7 @@
             <div class="decided-sub">${esc(decided.sub)}</div>
             <div class="decided-actions">
               <a class="btn-route tappable" href="${esc(decided.url)}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルートを開く</a>
-              ${decided.histId && decided.total ? `<button class="btn-route tappable" onclick="openAmountSheet('${jsArg(decided.histId)}', false)">金額を直す</button>` : ''}
+              ${decided.histId ? `<button class="btn-route tappable" onclick="openAmountSheet('${jsArg(decided.histId)}', false)">${decided.total ? '金額を直す' : '金額をあとで入れる'}</button>` : ''}
               <button class="btn-skip-link tappable" onclick="closeDecided()">閉じる</button>
             </div>
           </div>`;

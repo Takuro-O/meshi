@@ -21,7 +21,7 @@
     const pace = budgetPace();
     decided = { name: visited.name, url: routeUrl(visited), total, histId, sub: '記録しました' + (total ? '（¥' + total.toLocaleString() + '）' : '') + (pace.status !== 'none' ? (pace.remaining >= 0 ? ' ・今月の残り ¥' + pace.remaining.toLocaleString() : ' ・今月の予算を超えました') : '') };
     renderMachine();
-    if(!total){ openAmountSheet(histId, true); return; }   // 予算なしの店は、金額を聞く
+    // 金額は「決めた」直後には聞かない（まだ食べていないため）。あとで「決まり！」画面か履歴から入れられる
   }
 
   /* ---- 金額の入力・修正（実際に払った合計） ---- */
@@ -35,12 +35,12 @@
     back.className = 'sheet-backdrop';
     back.id = 'amountSheet';
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="金額">
-      <h2>${first ? 'いくらでしたか？' : '金額を直す'}</h2>
-      <p>${esc(h.name)} で払った、家族ぜんぶの合計（円）を入れてください。${first ? '分からなければ、金額なしで記録できます。' : ''}</p>
+      <h2>${cur > 0 ? '金額を直す' : '金額を入れる'}</h2>
+      <p>${esc(h.name)} で払った、家族ぜんぶの合計（円）を入れてください。${cur > 0 ? '' : '分からなければ、空のままで大丈夫です。'}</p>
       <input id="amountInput" type="number" inputmode="numeric" min="0" max="1000000" step="1" placeholder="例：2400" value="${cur > 0 ? Number(cur) : ''}" style="padding:12px;border:1px solid var(--c-line);border-radius:12px;font-size:16px;">
       <div class="sheet-actions">
         <button class="primary tappable" onclick="saveAmount('${jsArg(histId)}')">記録する</button>
-        <button class="text tappable" onclick="closeAmountSheet()">${first ? '金額なしで記録' : '閉じる'}</button>
+        <button class="text tappable" onclick="closeAmountSheet()">閉じる</button>
       </div></div>`;
     back.addEventListener('click', (e) => { if(e.target === back) closeAmountSheet(); });
     document.body.appendChild(back);

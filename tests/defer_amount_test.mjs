@@ -1,0 +1,21 @@
+// 予算なしの店を「ここに決めた」しても、金額の入力画面は自動で出ない。あとから入れられる。
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+let pass = 0, fail = 0; const ck = (n, c) => { c ? pass++ : fail++; console.log(c ? 'PASS' : 'FAIL', n); };
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' });
+await ctx.route(/meshi-api|fonts\.g|accounts\.google|gstatic/, r => r.abort());
+const pg = await ctx.newPage(); pg.errs = []; pg.on('pageerror', e => pg.errs.push(String(e)));
+await pg.addInitScript(() => { localStorage.setItem('meshi-nudge-seen', '1'); localStorage.setItem('meshi-gacha-data', JSON.stringify({ stores: [{ id: 'n1', name: '予算なしの店', genre: 'ラーメン', budget: 0, tier: '普通', favorite: 3, visits: 0, lastVisitAt: null, areas: [] }], history: [], visitCounter: 0, genreCooldowns: {}, tierCooldowns: {}, genres: ['ラーメン'], areas: ['家'], monthlyBudget: null, household: { adults: 1, children: 0 } })); });
+await pg.goto('file://' + process.cwd() + '/index.html'); await pg.waitForTimeout(400);
+await pg.evaluate(() => { result = state.stores[0]; phase = 'revealed'; renderMachine(); confirmVisit(); });
+await pg.waitForTimeout(300);
+ck('決めた直後に金額シートは出ない', await pg.locator('#amountSheet').count() === 0);
+ck('決まり画面が出ている', await pg.locator('.decided').count() === 1);
+ck('履歴は金額0で記録される', await pg.evaluate(() => state.history[0].total === 0));
+ck('「金額をあとで入れる」ボタンがある', await pg.locator('.decided-actions button:has-text("金額をあとで入れる")').count() === 1);
+await pg.locator('.decided-actions button:has-text("金額をあとで入れる")').click(); await pg.waitForTimeout(200);
+ck('押すとシートが開く（タイトル: 金額を入れる）', (await pg.locator('#amountSheet h2').textContent()) === '金額を入れる');
+await pg.fill('#amountInput', '1200'); await pg.locator('#amountSheet button:has-text("記録する")').click(); await pg.waitForTimeout(200);
+ck('入力した金額が保存される', await pg.evaluate(() => state.history[0].total === 1200 && state.history[0].actual === true));
+ck('page errors none', pg.errs.length === 0);
+await b.close(); console.log(`${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);
