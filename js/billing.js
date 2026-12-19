@@ -31,7 +31,7 @@
         </div>`;
     }else{
       inner = `<h2>登録枠がいっぱいです（${state.stores.length} / ${slotLimit()} 件）</h2>
-        <p>枠の追加は、いま準備中です。もうしばらくお待ちください。</p>
+        <p>枠の追加は準備中です。</p>
         <div class="sheet-actions"><button class="text tappable" onclick="closeSlotsSheet()">閉じる</button></div>`;
     }
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="登録枠">${inner}</div>`;
