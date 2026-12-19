@@ -19,6 +19,9 @@ await pg.evaluate(() => { const d = document.createElement('div'); d.className =
 ck('ポップアップ背景にフェードが付く', (await anim(pg, '#x')) === 'mg-fade');
 await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'sheet'; d.id = 'sh'; document.getElementById('x').appendChild(d); });
 ck('シートは下からスライドして出る', (await anim(pg, '#sh')) === 'mg-sheet-up');
+await pg.evaluate(() => showTab('home'));
+ck('折りたたみを開くとアニメーションが付く', await pg.evaluate(() => { toggleAcc('filterBody', 'filterIcon'); const b = document.getElementById('filterBody'); return b.style.display !== 'none' && getComputedStyle(b).animationName === 'mg-fade-up'; }));
+ck('閉じると非表示（従来どおり）', await pg.evaluate(() => { toggleAcc('filterBody', 'filterIcon'); return document.getElementById('filterBody').style.display === 'none'; }));
 ck('page errors none', pg.errs.length === 0);
 pg = await open(true);
 await pg.evaluate(() => { showTab('log'); const d = document.createElement('div'); d.className = 'sheet-backdrop'; d.id = 'x'; document.body.appendChild(d); });
@@ -26,4 +29,5 @@ ck('動きを減らす設定ではフェードしない（タブ）', (await ani
 ck('動きを減らす設定ではフェードしない（背景）', (await anim(pg, '#x')) === 'none');
 await pg.evaluate(() => { const d = document.createElement('div'); d.className = 'sheet'; d.id = 'sh'; document.getElementById('x').appendChild(d); });
 ck('動きを減らす設定ではシートも動かない', (await anim(pg, '#sh')) === 'none');
+ck('動きを減らす設定では折りたたみも動かない', await pg.evaluate(() => { showTab('home'); toggleAcc('filterBody', 'filterIcon'); return getComputedStyle(document.getElementById('filterBody')).animationName === 'none'; }));
 await b.close(); console.log(`${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);
