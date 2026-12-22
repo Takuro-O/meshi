@@ -32,7 +32,7 @@
     closeAmountSheet();
     const cur = histAmount(h);
     const back = document.createElement('div');
-    back.className = 'sheet-backdrop';
+    back.className = 'sheet-backdrop amount-backdrop';
     back.id = 'amountSheet';
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="金額">
       <h2>${cur > 0 ? '金額を直す' : '金額を入れる'}</h2>
@@ -45,7 +45,7 @@
     back.addEventListener('click', (e) => { if(e.target === back) closeAmountSheet(); });
     document.body.appendChild(back);
     const input = document.getElementById('amountInput');
-    if(input) setTimeout(() => input.focus(), 320)   // シートが出きってからキーボードを出す（同時だとガタつく）;
+    if(input) input.focus();   // タップの流れのまま、すぐキーボードを出す
   }
   function saveAmount(histId){
     const h = state.history.find(x => x.id === histId);

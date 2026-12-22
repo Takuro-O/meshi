@@ -100,6 +100,9 @@
   .toast button{color:#FFD9A0;font-weight:700;font-size:14px;white-space:nowrap;padding:2px 4px;}
   .sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:flex;align-items:flex-end;justify-content:center;animation:mg-fade var(--fade) ease-out;}
   .sheet{width:100%;max-width:520px;background:var(--c-surface);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;animation:mg-sheet-up .3s cubic-bezier(.22,.9,.3,1);}
+  /* 金額の入力は中央のダイアログ。キーボードに隠れないよう、少し上に置く */
+  .amount-backdrop{align-items:center;padding:0 20px 30vh;}
+  .amount-backdrop .sheet{max-width:360px;border-radius:22px;padding:22px 20px;animation:mg-fade-up var(--fade) ease-out;}
   .sheet h2{margin:0;font-size:17px;color:var(--c-ink);}
   .sheet p{margin:0;font-size:13px;line-height:1.7;color:var(--c-sub);}
   .sheet-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px;}
