@@ -29,7 +29,15 @@
       b.classList.toggle('active', on);
       if(on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    if(name === 'stores') syncAddPanel();
     window.scrollTo(0, 0);
+  }
+
+  // 自分のお店があれば登録フォームを閉じて一覧を見せる。0件・サンプルだけのときは開いておく
+  function syncAddPanel(){
+    const open = !state.stores.some(s => !SAMPLE_NAMES.has(s.name));
+    document.getElementById('addBody').style.display = open ? 'flex' : 'none';
+    document.getElementById('addIcon').style.transform = open ? 'rotate(180deg)' : '';
   }
 
   function toggleAcc(bodyId, iconId){

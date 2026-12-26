@@ -5,6 +5,10 @@
     const list = candidates();
 
     box.classList.toggle('shaking', phase === 'drawing');
+    // 結果を出している間は、おみくじ箱と押せない「引く」ボタンを隠して、結果を主役にする
+    const revealed = phase === 'revealed' && !!result;
+    box.style.display = revealed ? 'none' : '';
+    spinBtn.style.display = revealed ? 'none' : '';
 
     if(phase === 'drawing'){
       resultArea.innerHTML = `<div class="slip-rising"></div>`;
