@@ -82,6 +82,12 @@ async function verifySession(token, env) {
   return p.sub;
 }
 
+// Authorization: Bearer のトークンから、ログイン中のユーザー(sub)を取り出す。無効なら null
+function sessionUser(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  return verifySession(auth.replace(/^Bearer\s+/i, ''), env);
+}
+
 // ---- 近くのお店検索（Google Places API (New) Nearby Search） ----
 const NEARBY_RADIUS_M = 1000;
 const NEARBY_MIN_RATING = 3.5;
@@ -344,8 +350,7 @@ export default {
       }
 
       if (url.pathname === '/data') {
-        const auth = request.headers.get('Authorization') || '';
-        const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
+        const sub = await sessionUser(request, env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
 
         if (request.method === 'GET') {
@@ -392,8 +397,7 @@ export default {
       }
 
       if (url.pathname.startsWith('/billing/')) {
-        const auth = request.headers.get('Authorization') || '';
-        const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
+        const sub = await sessionUser(request, env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
         const enabled = !!env.STRIPE_SECRET_KEY;
         const slotsEnabled = !!env.STRIPE_SECRET_KEY;
@@ -478,8 +482,7 @@ export default {
       }
 
       if (url.pathname === '/nearby' && request.method === 'POST') {
-        const auth = request.headers.get('Authorization') || '';
-        const sub = await verifySession(auth.replace(/^Bearer\s+/i, ''), env);
+        const sub = await sessionUser(request, env);
         if (!sub) return json({ error: 'unauthorized' }, 401, cors);
         if (!env.GOOGLE_MAPS_KEY) return json({ error: 'not_configured' }, 503, cors);
         const { lat, lng, keyword: rawKeyword } = await readJson(request);
