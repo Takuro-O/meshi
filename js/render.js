@@ -132,62 +132,66 @@
       return;
     }
     const sorted = [...state.stores].sort((a,b)=>(b.favorite||1)-(a.favorite||1));
-    body.innerHTML = sorted.map(s => {
-      if(s.id === editingId){
-        return `
-        <div class="store-row">
-          <div class="store-edit">
-            <input id="edit-name-${esc(s.id)}" type="text" value="${esc(s.name)}" placeholder="店名">
-            <select id="edit-genre-${esc(s.id)}">${genreOptionsHtml(s.genre)}</select>
-            <input id="edit-budget-${esc(s.id)}" type="text" inputmode="numeric" class="numeric-input" value="${esc(s.budget || '')}" placeholder="1人あたりの予算（円）">
-            ${state.areas.length ? `<div id="edit-areas-${esc(s.id)}" class="area-pick"><span class="area-pick-label">場面<small>付けなければ、どこでも出ます</small></span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
-            <div class="store-edit-actions">
-              <button class="btn-save-edit tappable" onclick="saveEdit('${jsArg(s.id)}')">保存</button>
-              <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
-            </div>
-          </div>
-        </div>`;
-      }
+    body.innerHTML = sorted.map(s => s.id === editingId ? storeEditRowHtml(s) : storeRowHtml(s)).join('');
+  }
 
-      const storeLeft = storeCooldownLeft(s);
-      const genreLeft = genreCooldownLeft(s);
-      const tierLeft = tierCooldownLeft(s);
-      const tier = s.tier;
-      const stars = [1,2,3,4,5].map(i =>
-        `<span class="star tappable${i<=(s.favorite||0)?' filled':''}" onclick="setFavorite('${jsArg(s.id)}',${i})">★</span>`
-      ).join('');
+  // 一覧の1件（編集中）
+  function storeEditRowHtml(s){
+    return `
+    <div class="store-row">
+      <div class="store-edit">
+        <input id="edit-name-${esc(s.id)}" type="text" value="${esc(s.name)}" placeholder="店名">
+        <select id="edit-genre-${esc(s.id)}">${genreOptionsHtml(s.genre)}</select>
+        <input id="edit-budget-${esc(s.id)}" type="text" inputmode="numeric" class="numeric-input" value="${esc(s.budget || '')}" placeholder="1人あたりの予算（円）">
+        ${state.areas.length ? `<div id="edit-areas-${esc(s.id)}" class="area-pick"><span class="area-pick-label">場面<small>付けなければ、どこでも出ます</small></span>${state.areas.map(a => `<button type="button" class="scene-chip tappable${storeAreas(s).includes(a) ? ' active' : ''}" data-area="${esc(a)}" onclick="this.classList.toggle('active')">${esc(a)}</button>`).join('')}</div>` : ''}
+        <div class="store-edit-actions">
+          <button class="btn-save-edit tappable" onclick="saveEdit('${jsArg(s.id)}')">保存</button>
+          <button class="btn-cancel-edit tappable" onclick="cancelEdit()">キャンセル</button>
+        </div>
+      </div>
+    </div>`;
+  }
 
-      let cooldownHtml = '';
-      if(storeLeft > 0){
-        cooldownHtml = `<span class="cooldown-tag">最近行ったので、あと${storeLeft}回は出ません</span>`;
-      }else if(genreLeft > 0){
-        cooldownHtml = `<span class="cooldown-tag">同じジャンルが続かないよう、あと${genreLeft}回は出ません</span>`;
-      }else if(tierLeft > 0){
-        cooldownHtml = `<span class="cooldown-tag">ご褒美が続かないよう、あと${tierLeft}回は出ません</span>`;
-      }
+  // 一覧の1件（通常の表示）
+  function storeRowHtml(s){
+    const storeLeft = storeCooldownLeft(s);
+    const genreLeft = genreCooldownLeft(s);
+    const tierLeft = tierCooldownLeft(s);
+    const tier = s.tier;
+    const stars = [1,2,3,4,5].map(i =>
+      `<span class="star tappable${i<=(s.favorite||0)?' filled':''}" onclick="setFavorite('${jsArg(s.id)}',${i})">★</span>`
+    ).join('');
 
-      return `
-      <div class="store-row">
-        <div class="store-row-top">
-          <span class="name">${esc(s.name)}</span>
-          <div class="store-row-actions">
-            <a class="icon-btn map tappable" href="${esc(routeUrl(s))}" target="_blank" rel="noopener noreferrer" aria-label="ルートを検索" onclick="track('route_click')">🧭</a>
-            <button class="icon-btn edit tappable" onclick="startEdit('${jsArg(s.id)}')">✏️</button>
-            <button class="icon-btn del tappable" onclick="removeStore('${jsArg(s.id)}')">🗑</button>
-          </div>
+    let cooldownHtml = '';
+    if(storeLeft > 0){
+      cooldownHtml = `<span class="cooldown-tag">最近行ったので、あと${storeLeft}回は出ません</span>`;
+    }else if(genreLeft > 0){
+      cooldownHtml = `<span class="cooldown-tag">同じジャンルが続かないよう、あと${genreLeft}回は出ません</span>`;
+    }else if(tierLeft > 0){
+      cooldownHtml = `<span class="cooldown-tag">ご褒美が続かないよう、あと${tierLeft}回は出ません</span>`;
+    }
+
+    return `
+    <div class="store-row">
+      <div class="store-row-top">
+        <span class="name">${esc(s.name)}</span>
+        <div class="store-row-actions">
+          <a class="icon-btn map tappable" href="${esc(routeUrl(s))}" target="_blank" rel="noopener noreferrer" aria-label="ルートを検索" onclick="track('route_click')">🧭</a>
+          <button class="icon-btn edit tappable" onclick="startEdit('${jsArg(s.id)}')">✏️</button>
+          <button class="icon-btn del tappable" onclick="removeStore('${jsArg(s.id)}')">🗑</button>
         </div>
-        <div class="store-row-sub">
-        <div class="store-row-meta">
-          <span class="nw"><span class="tier-dot ${tier}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? '/人' : '') : '予算未設定'} ・ ${Number(s.visits) || 0}回</span>
-          ${s.budget && partyFactor() !== 1 ? `<span>家族 ¥${partyTotal(s.budget).toLocaleString()}</span>` : ''}
-          ${storeAreas(s).filter(a => state.areas.includes(a)).map(a => `<span class="area-tag">${esc(a)}</span>`).join('')}
-        </div>
-        <span class="stars" role="group" aria-label="好み">${stars}</span>
-        </div>
-        ${cooldownHtml}
-        ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${jsArg(s.id)}')" title="タップで元に戻す">「引き直す」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
-      </div>`;
-    }).join('');
+      </div>
+      <div class="store-row-sub">
+      <div class="store-row-meta">
+        <span class="nw"><span class="tier-dot ${tier}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${esc(s.genre)} ・ ${s.budget ? '¥' + s.budget.toLocaleString() + (partyFactor() !== 1 ? '/人' : '') : '予算未設定'} ・ ${Number(s.visits) || 0}回</span>
+        ${s.budget && partyFactor() !== 1 ? `<span>家族 ¥${partyTotal(s.budget).toLocaleString()}</span>` : ''}
+        ${storeAreas(s).filter(a => state.areas.includes(a)).map(a => `<span class="area-tag">${esc(a)}</span>`).join('')}
+      </div>
+      <span class="stars" role="group" aria-label="好み">${stars}</span>
+      </div>
+      ${cooldownHtml}
+      ${(s.skips||0) >= 2 ? `<button class="skip-tag tappable" onclick="resetSkips('${jsArg(s.id)}')" title="タップで元に戻す">「引き直す」が続いたので出にくくなっています（タップで戻す）</button>` : ''}
+    </div>`;
   }
 
   let histShowAll = false;
