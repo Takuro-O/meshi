@@ -4,12 +4,7 @@
   function closeNearby(){ const el = document.getElementById('nearbySheet'); if(el) el.remove(); }
   function openNearbySheet(html){
     closeNearby();
-    const back = document.createElement('div');
-    back.className = 'sheet-backdrop';
-    back.id = 'nearbySheet';
-    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="近くのお店">${html}</div>`;
-    back.addEventListener('click', (e) => { if(e.target === back) closeNearby(); });
-    document.body.appendChild(back);
+    openSheet('nearbySheet', `<div class="sheet" role="dialog" aria-modal="true" aria-label="近くのお店">${html}</div>`, closeNearby);
   }
   const nearbyMsg = (title, text, extra) => `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="sheet-actions">${extra || ''}<button class="text tappable" onclick="closeNearby()">閉じる</button></div>`;
 

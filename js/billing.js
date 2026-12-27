@@ -9,9 +9,6 @@
   function openSlotsSheet(){
     track('slots_open');
     closeSlotsSheet();
-    const back = document.createElement('div');
-    back.className = 'sheet-backdrop';
-    back.id = 'slotsSheet';
     let inner;
     if(!session){
       inner = `<h2>登録枠がいっぱいです</h2>
@@ -34,9 +31,7 @@
         <p>枠の追加は準備中です。</p>
         <div class="sheet-actions"><button class="text tappable" onclick="closeSlotsSheet()">閉じる</button></div>`;
     }
-    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="登録枠">${inner}</div>`;
-    back.addEventListener('click', (e) => { if(e.target === back) closeSlotsSheet(); });
-    document.body.appendChild(back);
+    openSheet('slotsSheet', `<div class="sheet" role="dialog" aria-modal="true" aria-label="登録枠">${inner}</div>`, closeSlotsSheet);
   }
   function openAccountPanel(){
     showTab('settings');

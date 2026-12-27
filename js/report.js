@@ -112,13 +112,10 @@
     let el = document.getElementById('reportSheet');
     const keepScroll = el ? el.firstElementChild.scrollTop : 0;
     if(el) el.remove();
-    el = document.createElement('div');
-    el.className = 'sheet-backdrop';
-    el.id = 'reportSheet';
     const lockHtml = `<div class="report-lock"><b>🔒 過去の月のレポートは Pro で見られます</b>
       <p>今月のレポートは、いつでも無料で見られます。記録そのものは、ずっと無料で残ります。</p>
       <div class="sheet-actions"><button class="primary tappable" onclick="closeReport();openAccountPanel()">${session ? 'Pro にする' : 'ログインして Pro にする'}</button></div></div>`;
-    el.innerHTML = `<div class="sheet report-sheet" role="dialog" aria-modal="true" aria-label="外食レポート">
+    el = openSheet('reportSheet', `<div class="sheet report-sheet" role="dialog" aria-modal="true" aria-label="外食レポート">
       <div class="report-head"><h2>📊 外食レポート</h2><button class="report-close tappable" onclick="closeReport()" aria-label="閉じる">×</button></div>
       <div class="report-nav">
         <button class="tappable" onclick="reportMove(1)" aria-label="前の月" ${idx >= months.length - 1 ? 'disabled' : ''}>◀</button>
@@ -127,9 +124,7 @@
       </div>
       ${locked ? lockHtml : reportBodyHtml(r)}
       ${(!locked && r.count > 0) ? `<div class="sheet-actions"><button class="secondary tappable" id="reportSaveBtn" onclick="saveReportImage()">画像で保存</button></div>` : ''}
-    </div>`;
-    el.addEventListener('click', (e) => { if(e.target === el) closeReport(); });
-    document.body.appendChild(el);
+    </div>`, closeReport);
     el.firstElementChild.scrollTop = keepScroll;
   }
 

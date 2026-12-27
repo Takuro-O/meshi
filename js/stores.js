@@ -136,20 +136,15 @@
   function closeDupSheet(){ const el = document.getElementById('dupSheet'); if(el) el.remove(); }
   function openDupSheet(dup, okLabel, onOk){
     closeDupSheet();
-    const back = document.createElement('div');
-    back.className = 'sheet-backdrop';
-    back.id = 'dupSheet';
     const info = [dup.genre, dup.budget ? '¥' + dup.budget.toLocaleString() : null, dup.visits ? dup.visits + '回行った' : null].filter(Boolean).join('・');
-    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="同じ名前のお店">
+    openSheet('dupSheet', `<div class="sheet" role="dialog" aria-modal="true" aria-label="同じ名前のお店">
       <h2>同じ名前のお店があります</h2>
       <p>「${esc(dup.name)}」は、すでに登録されています。<br>${esc(info)}</p>
       <p>支店など、別のお店なら、そのまま登録できます。</p>
       <div class="sheet-actions">
         <button class="text tappable" onclick="closeDupSheet()">登録しない</button>
         <button class="primary tappable" id="dupOk">${esc(okLabel)}</button>
-      </div></div>`;
-    back.addEventListener('click', (e) => { if(e.target === back) closeDupSheet(); });
-    document.body.appendChild(back);
+      </div></div>`, closeDupSheet);
     document.getElementById('dupOk').onclick = () => { closeDupSheet(); onOk(); };
   }
 

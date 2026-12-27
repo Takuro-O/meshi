@@ -49,15 +49,23 @@
     if(el) el.remove();
   }
 
+  /* ---- 下から出るポップアップの共通部分。背景を押したら onBackdrop を呼ぶ ---- */
+  function openSheet(id, html, onBackdrop, extraClass){
+    const back = document.createElement('div');
+    back.className = 'sheet-backdrop' + (extraClass ? ' ' + extraClass : '');
+    back.id = id;
+    back.innerHTML = html;
+    back.addEventListener('click', (e) => { if(e.target === back) onBackdrop(); });
+    document.body.appendChild(back);
+    return back;
+  }
+
   /* ---- データを守る案内（店が5件になったとき1回だけ） ---- */
   const NUDGE_KEY = 'meshi-nudge-seen';
   function maybeShowNudge(){
     if(session || !GOOGLE_CLIENT_ID || state.stores.length < 5) return;
     try{ if(localStorage.getItem(NUDGE_KEY)) return; localStorage.setItem(NUDGE_KEY, '1'); }catch(e){ return; }
-    const back = document.createElement('div');
-    back.className = 'sheet-backdrop';
-    back.id = 'nudge';
-    back.innerHTML = `
+    openSheet('nudge', `
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nudgeTitle">
         <h2 id="nudgeTitle">登録したお店を守りませんか？</h2>
         <p>このアプリのデータは、いまはこの端末のブラウザだけに入っています。iPhone の Safari は、しばらく開かないと保存データを消すことがあります。</p>
@@ -66,9 +74,7 @@
           <button class="primary tappable" onclick="closeNudge(true)">ログインの場所へ移動</button>
           <button class="text tappable" onclick="closeNudge(false)">あとで</button>
         </div>
-      </div>`;
-    back.addEventListener('click', (e) => { if(e.target === back) closeNudge(false); });
-    document.body.appendChild(back);
+      </div>`, () => closeNudge(false));
   }
   function closeNudge(goLogin){
     const el = document.getElementById('nudge');
