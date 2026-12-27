@@ -328,181 +328,198 @@ async function readJson(request) {
   return JSON.parse(text);
 }
 
+// ---- 入口ごとの処理 ----
+// POST /auth/google
+async function authGoogle(request, env, cors) {
+  const { credential } = await readJson(request);
+  let payload;
+  try { payload = await verifyGoogleIdToken(String(credential || ''), env); }
+  catch { return json({ error: 'invalid_credential' }, 401, cors); }
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO users (sub, email, name, data, version, updated_at) VALUES (?, ?, ?, NULL, 0, ?)
+     ON CONFLICT(sub) DO UPDATE SET email = excluded.email, name = excluded.name`
+  ).bind(payload.sub, payload.email || null, payload.name || null, now).run();
+  const token = await signSession(payload.sub, env);
+  return json({ token, user: { email: payload.email || '', name: payload.name || '' } }, 200, cors);
+}
+
+// GET・PUT /data
+async function handleData(request, env, cors) {
+  const sub = await sessionUser(request, env);
+  if (!sub) return json({ error: 'unauthorized' }, 401, cors);
+
+  if (request.method === 'GET') {
+    const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
+    if (!row) return json({ error: 'unauthorized' }, 401, cors);
+    return json({ data: row.data ? JSON.parse(row.data) : null, version: row.version }, 200, cors);
+  }
+
+  if (request.method === 'PUT') {
+    const { data, baseVersion } = await readJson(request);
+    if (typeof data !== 'object' || data === null || !Number.isInteger(baseVersion)) {
+      return json({ error: 'bad_request' }, 400, cors);
+    }
+    const res = await env.DB.prepare(
+      `UPDATE users SET data = ?, version = version + 1, updated_at = ? WHERE sub = ? AND version = ?`
+    ).bind(JSON.stringify(data), new Date().toISOString(), sub, baseVersion).run();
+    if (res.meta.changes === 1) return json({ version: baseVersion + 1 }, 200, cors);
+    const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
+    return json({ error: 'conflict', data: row && row.data ? JSON.parse(row.data) : null, version: row ? row.version : 0 }, 409, cors);
+  }
+  return json({ error: 'not_found' }, 404, cors);
+}
+
+// POST /event
+async function handleEvent(request, env, cors) {
+  const raw = await request.text();
+  if (raw.length > 512) return json({ error: 'too_large' }, 413, cors);
+  let b;
+  try { b = JSON.parse(raw); } catch { return json({ error: 'bad_request' }, 400, cors); }
+  if (!b || typeof b.name !== 'string' || !EVENT_NAMES.has(b.name)) return json({ error: 'bad_request' }, 400, cors);
+  const did = typeof b.did === 'string' && /^[0-9a-f]{8,64}$/.test(b.did) ? b.did : '';
+  try { await recordEvent(env, b.name, did); } catch { /* 統計の失敗はアプリに影響させない */ }
+  return new Response(null, { status: 204, headers: cors });
+}
+
+// POST /stripe/webhook
+async function handleStripeWebhook(request, env, cors) {
+  if (!env.STRIPE_WEBHOOK_SECRET) return json({ error: 'not_configured' }, 503, cors);
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) return json({ error: 'too_large' }, 413, cors);
+  const ok = await verifyStripeSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET, Math.floor(Date.now() / 1000));
+  if (!ok) return json({ error: 'bad_signature' }, 400, cors);
+  let event;
+  try { event = JSON.parse(raw); } catch { return json({ error: 'bad_request' }, 400, cors); }
+  await applyStripeEvent(env, event);
+  return json({ received: true }, 200, cors);
+}
+
+// Stripe の決済画面を作って URL を返す。登録済みの顧客は引き継ぎ、いなければメールを入れておく
+async function openCheckout(env, params, row, user, cors) {
+  if (row && row.customer_id) params.customer = row.customer_id;
+  else if (user && user.email) params.customer_email = user.email;
+  try {
+    const session = await stripeFetch(env, 'POST', '/v1/checkout/sessions', params);
+    return json({ url: session.url }, 200, cors);
+  } catch { return json({ error: 'upstream' }, 502, cors); }
+}
+
+// /billing/*
+async function handleBilling(request, env, cors, pathname) {
+  const sub = await sessionUser(request, env);
+  if (!sub) return json({ error: 'unauthorized' }, 401, cors);
+  const enabled = !!env.STRIPE_SECRET_KEY;
+  const slotsEnabled = !!env.STRIPE_SECRET_KEY;
+  const row = await getSubscriptionRow(env, sub);
+
+  if (pathname === '/billing/slots-checkout' && request.method === 'POST') {
+    if (!slotsEnabled) return json({ error: 'not_configured' }, 503, cors);
+    const { units } = await readJson(request);
+    if (slotYen(units) === undefined) return json({ error: 'bad_request' }, 400, cors);
+    const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
+    const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
+    const params = {
+      mode: 'payment',
+      'line_items[0][price_data][currency]': 'jpy',
+      'line_items[0][price_data][unit_amount]': String(slotYen(units)),
+      'line_items[0][price_data][product_data][name]': '今日のメシくじ 登録枠 +' + units * SLOT_PACK_SIZE + '件',
+      'line_items[0][quantity]': '1',
+      client_reference_id: sub,
+      'metadata[kind]': 'slots',
+      'metadata[sub]': sub,
+      'metadata[units]': String(units),
+      success_url: appUrl + '?billing=slots_success',
+      cancel_url: appUrl + '?billing=cancel',
+      locale: 'ja',
+    };
+    return openCheckout(env, params, row, user, cors);
+  }
+
+  if (pathname === '/billing/status' && request.method === 'GET') {
+    return json({
+      enabled,
+      slotsEnabled,
+      extraSlots: (await getExtraSlots(env, sub)) + (row && isProStatus(row.status) ? PRO_BONUS_SLOTS : 0),
+      pro: !!(row && isProStatus(row.status)),
+      status: row ? row.status : null,
+      cancelAtPeriodEnd: !!(row && row.cancel_at_period_end),
+      periodEnd: row && row.current_period_end ? row.current_period_end : null,
+    }, 200, cors);
+  }
+  if (!enabled) return json({ error: 'not_configured' }, 503, cors);
+  const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
+
+  if (pathname === '/billing/checkout' && request.method === 'POST') {
+    const { plan } = await readJson(request);
+    const planDef = Object.prototype.hasOwnProperty.call(PRO_PLANS, plan) ? PRO_PLANS[plan] : null;
+    if (!planDef) return json({ error: 'bad_request' }, 400, cors);
+    if (row && isProStatus(row.status)) return json({ error: 'already_pro' }, 409, cors);
+    const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
+    const params = {
+      mode: 'subscription',
+      'line_items[0][price_data][currency]': 'jpy',
+      'line_items[0][price_data][unit_amount]': String(planDef.yen),
+      'line_items[0][price_data][recurring][interval]': planDef.interval,
+      'line_items[0][price_data][product_data][name]': '今日のメシくじ Pro',
+      'line_items[0][quantity]': '1',
+      client_reference_id: sub,
+      'subscription_data[metadata][sub]': sub,
+      success_url: appUrl + '?billing=success',
+      cancel_url: appUrl + '?billing=cancel',
+      locale: 'ja',
+    };
+    return openCheckout(env, params, row, user, cors);
+  }
+
+  if (pathname === '/billing/portal' && request.method === 'POST') {
+    if (!row || !row.customer_id) return json({ error: 'no_customer' }, 404, cors);
+    try {
+      const session = await stripeFetch(env, 'POST', '/v1/billing_portal/sessions', { customer: row.customer_id, return_url: appUrl });
+      return json({ url: session.url }, 200, cors);
+    } catch { return json({ error: 'upstream' }, 502, cors); }
+  }
+  return json({ error: 'not_found' }, 404, cors);
+}
+
+// POST /nearby
+async function handleNearby(request, env, cors) {
+  const sub = await sessionUser(request, env);
+  if (!sub) return json({ error: 'unauthorized' }, 401, cors);
+  if (!env.GOOGLE_MAPS_KEY) return json({ error: 'not_configured' }, 503, cors);
+  const { lat, lng, keyword: rawKeyword } = await readJson(request);
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
+    return json({ error: 'bad_request' }, 400, cors);
+  }
+  if (rawKeyword != null && typeof rawKeyword !== 'string') return json({ error: 'bad_request' }, 400, cors);
+  const keyword = (rawKeyword || '').replace(/\s+/g, ' ').trim().slice(0, KEYWORD_MAX);
+  const q = await useNearbyQuota(env, sub);
+  if (!q.ok) return json({ error: q.reason, limit: q.limit, remaining: 0 }, 429, cors);
+  try {
+    const places = await searchNearby(env, lat, lng, keyword);
+    return json({ places, remaining: Math.max(0, q.limit - q.count) }, 200, cors);
+  } catch {
+    await refundNearbyQuota(env, sub, q.month);
+    await refundNearbyQuota(env, GLOBAL_SUB, q.month);
+    return json({ error: 'upstream' }, 502, cors);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const url = new URL(request.url);
+    const { pathname } = new URL(request.url);
+    const post = request.method === 'POST';
 
     try {
-      if (url.pathname === '/auth/google' && request.method === 'POST') {
-        const { credential } = await readJson(request);
-        let payload;
-        try { payload = await verifyGoogleIdToken(String(credential || ''), env); }
-        catch { return json({ error: 'invalid_credential' }, 401, cors); }
-        const now = new Date().toISOString();
-        await env.DB.prepare(
-          `INSERT INTO users (sub, email, name, data, version, updated_at) VALUES (?, ?, ?, NULL, 0, ?)
-           ON CONFLICT(sub) DO UPDATE SET email = excluded.email, name = excluded.name`
-        ).bind(payload.sub, payload.email || null, payload.name || null, now).run();
-        const token = await signSession(payload.sub, env);
-        return json({ token, user: { email: payload.email || '', name: payload.name || '' } }, 200, cors);
-      }
-
-      if (url.pathname === '/data') {
-        const sub = await sessionUser(request, env);
-        if (!sub) return json({ error: 'unauthorized' }, 401, cors);
-
-        if (request.method === 'GET') {
-          const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
-          if (!row) return json({ error: 'unauthorized' }, 401, cors);
-          return json({ data: row.data ? JSON.parse(row.data) : null, version: row.version }, 200, cors);
-        }
-
-        if (request.method === 'PUT') {
-          const { data, baseVersion } = await readJson(request);
-          if (typeof data !== 'object' || data === null || !Number.isInteger(baseVersion)) {
-            return json({ error: 'bad_request' }, 400, cors);
-          }
-          const res = await env.DB.prepare(
-            `UPDATE users SET data = ?, version = version + 1, updated_at = ? WHERE sub = ? AND version = ?`
-          ).bind(JSON.stringify(data), new Date().toISOString(), sub, baseVersion).run();
-          if (res.meta.changes === 1) return json({ version: baseVersion + 1 }, 200, cors);
-          const row = await env.DB.prepare('SELECT data, version FROM users WHERE sub = ?').bind(sub).first();
-          return json({ error: 'conflict', data: row && row.data ? JSON.parse(row.data) : null, version: row ? row.version : 0 }, 409, cors);
-        }
-      }
-
-      if (url.pathname === '/event' && request.method === 'POST') {
-        const raw = await request.text();
-        if (raw.length > 512) return json({ error: 'too_large' }, 413, cors);
-        let b;
-        try { b = JSON.parse(raw); } catch { return json({ error: 'bad_request' }, 400, cors); }
-        if (!b || typeof b.name !== 'string' || !EVENT_NAMES.has(b.name)) return json({ error: 'bad_request' }, 400, cors);
-        const did = typeof b.did === 'string' && /^[0-9a-f]{8,64}$/.test(b.did) ? b.did : '';
-        try { await recordEvent(env, b.name, did); } catch { /* 統計の失敗はアプリに影響させない */ }
-        return new Response(null, { status: 204, headers: cors });
-      }
-
-      if (url.pathname === '/stripe/webhook' && request.method === 'POST') {
-        if (!env.STRIPE_WEBHOOK_SECRET) return json({ error: 'not_configured' }, 503, cors);
-        const raw = await request.text();
-        if (raw.length > MAX_BODY) return json({ error: 'too_large' }, 413, cors);
-        const ok = await verifyStripeSignature(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET, Math.floor(Date.now() / 1000));
-        if (!ok) return json({ error: 'bad_signature' }, 400, cors);
-        let event;
-        try { event = JSON.parse(raw); } catch { return json({ error: 'bad_request' }, 400, cors); }
-        await applyStripeEvent(env, event);
-        return json({ received: true }, 200, cors);
-      }
-
-      if (url.pathname.startsWith('/billing/')) {
-        const sub = await sessionUser(request, env);
-        if (!sub) return json({ error: 'unauthorized' }, 401, cors);
-        const enabled = !!env.STRIPE_SECRET_KEY;
-        const slotsEnabled = !!env.STRIPE_SECRET_KEY;
-        const row = await getSubscriptionRow(env, sub);
-
-        if (url.pathname === '/billing/slots-checkout' && request.method === 'POST') {
-          if (!slotsEnabled) return json({ error: 'not_configured' }, 503, cors);
-          const { units } = await readJson(request);
-          if (slotYen(units) === undefined) return json({ error: 'bad_request' }, 400, cors);
-          const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
-          const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
-          const params = {
-            mode: 'payment',
-            'line_items[0][price_data][currency]': 'jpy',
-            'line_items[0][price_data][unit_amount]': String(slotYen(units)),
-            'line_items[0][price_data][product_data][name]': '今日のメシくじ 登録枠 +' + units * SLOT_PACK_SIZE + '件',
-            'line_items[0][quantity]': '1',
-            client_reference_id: sub,
-            'metadata[kind]': 'slots',
-            'metadata[sub]': sub,
-            'metadata[units]': String(units),
-            success_url: appUrl + '?billing=slots_success',
-            cancel_url: appUrl + '?billing=cancel',
-            locale: 'ja',
-          };
-          if (row && row.customer_id) params.customer = row.customer_id;
-          else if (user && user.email) params.customer_email = user.email;
-          try {
-            const session = await stripeFetch(env, 'POST', '/v1/checkout/sessions', params);
-            return json({ url: session.url }, 200, cors);
-          } catch { return json({ error: 'upstream' }, 502, cors); }
-        }
-
-        if (url.pathname === '/billing/status' && request.method === 'GET') {
-          return json({
-            enabled,
-            slotsEnabled,
-            extraSlots: (await getExtraSlots(env, sub)) + (row && isProStatus(row.status) ? PRO_BONUS_SLOTS : 0),
-            pro: !!(row && isProStatus(row.status)),
-            status: row ? row.status : null,
-            cancelAtPeriodEnd: !!(row && row.cancel_at_period_end),
-            periodEnd: row && row.current_period_end ? row.current_period_end : null,
-          }, 200, cors);
-        }
-        if (!enabled) return json({ error: 'not_configured' }, 503, cors);
-        const appUrl = env.APP_URL || 'https://takuro-o.github.io/meshi/';
-
-        if (url.pathname === '/billing/checkout' && request.method === 'POST') {
-          const { plan } = await readJson(request);
-          const planDef = Object.prototype.hasOwnProperty.call(PRO_PLANS, plan) ? PRO_PLANS[plan] : null;
-          if (!planDef) return json({ error: 'bad_request' }, 400, cors);
-          if (row && isProStatus(row.status)) return json({ error: 'already_pro' }, 409, cors);
-          const user = await env.DB.prepare('SELECT email FROM users WHERE sub = ?').bind(sub).first();
-          const params = {
-            mode: 'subscription',
-            'line_items[0][price_data][currency]': 'jpy',
-            'line_items[0][price_data][unit_amount]': String(planDef.yen),
-            'line_items[0][price_data][recurring][interval]': planDef.interval,
-            'line_items[0][price_data][product_data][name]': '今日のメシくじ Pro',
-            'line_items[0][quantity]': '1',
-            client_reference_id: sub,
-            'subscription_data[metadata][sub]': sub,
-            success_url: appUrl + '?billing=success',
-            cancel_url: appUrl + '?billing=cancel',
-            locale: 'ja',
-          };
-          if (row && row.customer_id) params.customer = row.customer_id;
-          else if (user && user.email) params.customer_email = user.email;
-          try {
-            const session = await stripeFetch(env, 'POST', '/v1/checkout/sessions', params);
-            return json({ url: session.url }, 200, cors);
-          } catch { return json({ error: 'upstream' }, 502, cors); }
-        }
-
-        if (url.pathname === '/billing/portal' && request.method === 'POST') {
-          if (!row || !row.customer_id) return json({ error: 'no_customer' }, 404, cors);
-          try {
-            const session = await stripeFetch(env, 'POST', '/v1/billing_portal/sessions', { customer: row.customer_id, return_url: appUrl });
-            return json({ url: session.url }, 200, cors);
-          } catch { return json({ error: 'upstream' }, 502, cors); }
-        }
-      }
-
-      if (url.pathname === '/nearby' && request.method === 'POST') {
-        const sub = await sessionUser(request, env);
-        if (!sub) return json({ error: 'unauthorized' }, 401, cors);
-        if (!env.GOOGLE_MAPS_KEY) return json({ error: 'not_configured' }, 503, cors);
-        const { lat, lng, keyword: rawKeyword } = await readJson(request);
-        if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
-          return json({ error: 'bad_request' }, 400, cors);
-        }
-        if (rawKeyword != null && typeof rawKeyword !== 'string') return json({ error: 'bad_request' }, 400, cors);
-        const keyword = (rawKeyword || '').replace(/\s+/g, ' ').trim().slice(0, KEYWORD_MAX);
-        const q = await useNearbyQuota(env, sub);
-        if (!q.ok) return json({ error: q.reason, limit: q.limit, remaining: 0 }, 429, cors);
-        try {
-          const places = await searchNearby(env, lat, lng, keyword);
-          return json({ places, remaining: Math.max(0, q.limit - q.count) }, 200, cors);
-        } catch {
-          await refundNearbyQuota(env, sub, q.month);
-          await refundNearbyQuota(env, GLOBAL_SUB, q.month);
-          return json({ error: 'upstream' }, 502, cors);
-        }
-      }
-
+      // return await にしておくと、中で投げた例外も下の catch で受けられる
+      if (pathname === '/auth/google' && post) return await authGoogle(request, env, cors);
+      if (pathname === '/data') return await handleData(request, env, cors);
+      if (pathname === '/event' && post) return await handleEvent(request, env, cors);
+      if (pathname === '/stripe/webhook' && post) return await handleStripeWebhook(request, env, cors);
+      if (pathname.startsWith('/billing/')) return await handleBilling(request, env, cors, pathname);
+      if (pathname === '/nearby' && post) return await handleNearby(request, env, cors);
       return json({ error: 'not_found' }, 404, cors);
     } catch (e) {
       const status = e && e.status ? e.status : 400;
