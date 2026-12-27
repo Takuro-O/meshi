@@ -1,0 +1,49 @@
+name: tests
+# 画面を動かすテストも含めて全部流す。ci/tests ブランチへの push でだけ動く。
+on:
+  push:
+    branches: [ci/tests]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: after, ref: '' }
+          - { label: before, ref: '18f8f27e279f50297882bd21ca78f67fee745f22' }
+    name: test (${{ matrix.label }})
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          # テストは /opt/npm-tools の場所を直接読み込む
+          sudo mkdir -p /opt/npm-tools && sudo chown "$USER" /opt/npm-tools
+          cd /opt/npm-tools
+          npm install --no-audit --no-fund playwright@1.63.0 acorn acorn-walk
+          npx playwright install --with-deps chromium
+      - name: Run tests
+        run: |
+          ok=0; ng=0
+          for f in tests/*.mjs; do
+            case "$f" in tests/_*) continue ;; esac
+            out=$(timeout 300 node "$f" 2>&1); code=$?
+            echo "::group::$f (exit $code)"; echo "$out"; echo "::endgroup::"
+            bad=$(echo "$out" | grep -E '^ *(FAIL|✗|❌)|(^|[^0-9])[1-9][0-9]* *(fail|failed|NG)' | head -3 | tr '\n' ' ')
+            if [ $code -ne 0 ] || [ -n "$bad" ]; then
+              ng=$((ng+1))
+              echo "::error title=$f::exit $code ${bad:-$(echo "$out" | tail -4 | tr '\n' ' ')}"
+            else
+              ok=$((ok+1))
+            fi
+          done
+          echo "::notice title=summary::passed $ok failed $ng"
+          [ $ng -eq 0 ]
