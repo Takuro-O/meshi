@@ -10,78 +10,86 @@
     box.style.display = revealed ? 'none' : '';
     spinBtn.style.display = revealed ? 'none' : '';
 
-    if(phase === 'drawing'){
-      resultArea.innerHTML = `<div class="slip-rising"></div>`;
-    }else if(phase === 'revealed' && result){
-      const tier = result.tier;
-      const resultName = splitStoreName(result.name);   // ○○店は2行目に
-      resultArea.innerHTML = `
-        <div class="reveal-wrap">
-          <div class="slip-card">
-            <div class="hanko">${TIER_MARK[tier] || '並'}</div>
-            <span class="fortune">${esc(resultPhrase)}</span>
-            <span class="name mg-display">${esc(resultName.main)}</span>
-            ${resultName.branch ? `<span class="branch">${esc(resultName.branch)}</span>` : ''}
-            <span class="genre">${esc(result.genre)}</span>
-            ${resultWhy ? `<span class="why">${esc(resultWhy)}</span>` : ''}
-            ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? ` ・ 家族 ¥${partyTotal(result.budget).toLocaleString()}` : ''}</span>` : ''}
-          </div>
-          <div class="reveal-actions">
-            <button class="btn-confirm tappable" onclick="confirmVisit()">✔ ここに決めた</button>
-          </div>
-          <p class="reveal-hint">決めると、行った記録に残ります</p>
-          <div class="reveal-links">
-            <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルート</a>
-            ${list.some(s => s.id !== result.id) ? `<button class="btn-route tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
-            <button class="btn-route tappable" onclick="shareResult(this)">📤 シェア</button>
-            ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
-          </div>
-        </div>`;
-    }else{
-      let msg;
-      if(list.length > 0){
-        msg = `候補 ${list.length} 店` + (excludedGenres.size > 0 ? ` ・ ${excludedGenres.size}ジャンル除外中` : '') + (selectedTiers.size > 0 ? ` ・ 価格帯：${[...selectedTiers].join('・')}` : '') + (activeArea ? ` ・ 場面：${esc(activeArea)}` : '');
-      }else if(state.stores.length > 0){
-        msg = 'いまの条件に合うお店がありません。場面・ジャンル・価格帯の絞り込みを外してみましょう';
-      }else{
-        msg = '行きたいお店を登録すると、おみくじで今日の一軒を決めます';
-      }
-      if(decided){
-        const decidedName = splitStoreName(decided.name);
-        resultArea.innerHTML = `
-          <div class="decided">
-            <div class="decided-title">✔ 決まり！いってらっしゃい</div>
-            <div class="decided-name mg-display">${esc(decidedName.main)}</div>
-            ${decidedName.branch ? `<div class="decided-branch">${esc(decidedName.branch)}</div>` : ''}
-            <div class="decided-sub">${esc(decided.sub)}</div>
-            <div class="decided-actions">
-              <a class="btn-route tappable" href="${esc(decided.url)}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルートを開く</a>
-              ${decided.histId ? `<button class="btn-route tappable" onclick="openAmountSheet('${jsArg(decided.histId)}', false)">${decided.total ? '金額を直す' : '金額をあとで入れる'}</button>` : ''}
-              <button class="btn-skip-link tappable" onclick="closeDecided()">閉じる</button>
-            </div>
-          </div>`;
-      }else if(state.stores.length === 0){
-        resultArea.innerHTML = `
-          <div class="guide">
-            <div class="guide-title mg-display">はじめての方へ</div>
-            <ol class="guide-steps">
-              <li><b>お店を登録</b><span>よく行く・行きたいお店を入れます</span></li>
-              <li><b>おみくじを引く</b><span>★が多いお店ほど出やすくなります</span></li>
-              <li><b>行ったら「行った」</b><span>記録が残って、続けて同じ店が出ません</span></li>
-            </ol>
-            <button class="btn-sample-main tappable" onclick="addSamples()">まずはサンプルで試す</button>
-            <button class="btn-sample tappable" onclick="showTab('stores')">自分のお店を登録する</button>
-          </div>`;
-      }else{
-        const few = state.stores.length < 3 && !state.stores.some(isSampleStore)
-          ? `<span class="guide-more">あと${3 - state.stores.length}店ほど登録すると、選ぶ楽しさが出ます</span>` : '';
-        resultArea.innerHTML = `<span class="status-text">${msg}</span>${few}`;
-      }
-    }
+    if(phase === 'drawing') resultArea.innerHTML = `<div class="slip-rising"></div>`;
+    else if(revealed) resultArea.innerHTML = revealedHtml(list);
+    else if(decided) resultArea.innerHTML = decidedHtml();
+    else if(state.stores.length === 0) resultArea.innerHTML = firstGuideHtml();
+    else resultArea.innerHTML = idleStatusHtml(list);
 
     spinBtn.disabled = list.length === 0 || phase !== 'idle';
     spinBtn.textContent = phase === 'drawing' ? shakeText : 'おみくじを引く';
     spinBtn.style.opacity = phase === 'drawing' ? '0.85' : '1';
+  }
+
+  // 結果（おみくじの紙とボタン）
+  function revealedHtml(list){
+    const tier = result.tier;
+    const resultName = splitStoreName(result.name);   // ○○店は2行目に
+    return `
+      <div class="reveal-wrap">
+        <div class="slip-card">
+          <div class="hanko">${TIER_MARK[tier] || '並'}</div>
+          <span class="fortune">${esc(resultPhrase)}</span>
+          <span class="name mg-display">${esc(resultName.main)}</span>
+          ${resultName.branch ? `<span class="branch">${esc(resultName.branch)}</span>` : ''}
+          <span class="genre">${esc(result.genre)}</span>
+          ${resultWhy ? `<span class="why">${esc(resultWhy)}</span>` : ''}
+          ${result.budget ? `<span class="budget">1人あたり ¥${result.budget.toLocaleString()}${partyFactor() !== 1 ? ` ・ 家族 ¥${partyTotal(result.budget).toLocaleString()}` : ''}</span>` : ''}
+        </div>
+        <div class="reveal-actions">
+          <button class="btn-confirm tappable" onclick="confirmVisit()">✔ ここに決めた</button>
+        </div>
+        <p class="reveal-hint">決めると、行った記録に残ります</p>
+        <div class="reveal-links">
+          <a class="btn-route tappable" href="${esc(routeUrl(result))}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルート</a>
+          ${list.some(s => s.id !== result.id) ? `<button class="btn-route tappable" onclick="reroll()">🔄 引き直す</button>` : ''}
+          <button class="btn-route tappable" onclick="shareResult(this)">📤 シェア</button>
+          ${list.some(s => s.id !== result.id) ? '' : `<button class="btn-skip-link tappable" onclick="dismissResult()">今日はやめる</button>`}
+        </div>
+      </div>`;
+  }
+
+  // 「ここに決めた」直後の案内
+  function decidedHtml(){
+    const decidedName = splitStoreName(decided.name);
+    return `
+      <div class="decided">
+        <div class="decided-title">✔ 決まり！いってらっしゃい</div>
+        <div class="decided-name mg-display">${esc(decidedName.main)}</div>
+        ${decidedName.branch ? `<div class="decided-branch">${esc(decidedName.branch)}</div>` : ''}
+        <div class="decided-sub">${esc(decided.sub)}</div>
+        <div class="decided-actions">
+          <a class="btn-route tappable" href="${esc(decided.url)}" target="_blank" rel="noopener noreferrer" onclick="track('route_click')">🧭 ルートを開く</a>
+          ${decided.histId ? `<button class="btn-route tappable" onclick="openAmountSheet('${jsArg(decided.histId)}', false)">${decided.total ? '金額を直す' : '金額をあとで入れる'}</button>` : ''}
+          <button class="btn-skip-link tappable" onclick="closeDecided()">閉じる</button>
+        </div>
+      </div>`;
+  }
+
+  // お店が1件もないときの、はじめての案内
+  function firstGuideHtml(){
+    return `
+      <div class="guide">
+        <div class="guide-title mg-display">はじめての方へ</div>
+        <ol class="guide-steps">
+          <li><b>お店を登録</b><span>よく行く・行きたいお店を入れます</span></li>
+          <li><b>おみくじを引く</b><span>★が多いお店ほど出やすくなります</span></li>
+          <li><b>行ったら「行った」</b><span>記録が残って、続けて同じ店が出ません</span></li>
+        </ol>
+        <button class="btn-sample-main tappable" onclick="addSamples()">まずはサンプルで試す</button>
+        <button class="btn-sample tappable" onclick="showTab('stores')">自分のお店を登録する</button>
+      </div>`;
+  }
+
+  // 引く前の一言（候補の数・絞り込みの状況）
+  function idleStatusHtml(list){
+    // お店が0件のときは、はじめての案内（firstGuideHtml）を出すので、ここには来ない
+    const msg = list.length > 0
+      ? `候補 ${list.length} 店` + (excludedGenres.size > 0 ? ` ・ ${excludedGenres.size}ジャンル除外中` : '') + (selectedTiers.size > 0 ? ` ・ 価格帯：${[...selectedTiers].join('・')}` : '') + (activeArea ? ` ・ 場面：${esc(activeArea)}` : '')
+      : 'いまの条件に合うお店がありません。場面・ジャンル・価格帯の絞り込みを外してみましょう';
+    const few = state.stores.length < 3 && !state.stores.some(isSampleStore)
+      ? `<span class="guide-more">あと${3 - state.stores.length}店ほど登録すると、選ぶ楽しさが出ます</span>` : '';
+    return `<span class="status-text">${msg}</span>${few}`;
   }
 
   function eligibleGenres(){
